@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, errorMessages } from '../../core/api';
 import { Auth } from '../../core/auth';
-import { FrDatePipe, PluralPipe, itemDetail } from '../../core/format';
+import { FrDatePipe, PluralPipe } from '../../core/format';
 import { Messages } from '../../core/messages';
 import { CartChange, ItemPage } from '../../core/models';
 import { Availability, Breadcrumb } from '../../shared/ui';
@@ -17,7 +17,7 @@ import { Availability, Breadcrumb } from '../../shared/ui';
       <app-breadcrumb [crumbs]="p.breadcrumb" [linkLast]="true" />
       <div class="page-head">
         <div class="titles">
-          <h1>{{ it.name }} <span class="muted">· {{ itemDetail(it.comment, it.id) }}</span></h1>
+          <h1>{{ it.name }}</h1>
           <p class="subtitle"><app-availability [item]="it" [admin]="auth.isAdmin()" /></p>
         </div>
         @if (auth.isAdmin()) {
@@ -93,7 +93,6 @@ import { Availability, Breadcrumb } from '../../shared/ui';
   `,
 })
 export class ItemDetail {
-  protected itemDetail = itemDetail;
   private api = inject(Api);
   private router = inject(Router);
   private messages = inject(Messages);

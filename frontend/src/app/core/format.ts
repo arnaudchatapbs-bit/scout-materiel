@@ -2,15 +2,6 @@ import { Pipe, PipeTransform } from '@angular/core';
 import { LineStatus, RequestStatus } from './models';
 
 /** « 3 disponibles », « 1 disponible » ; chaque mot s'accorde : « 2 objets actifs ». */
-/**
- * Précision affichée après le nom d'un objet : son commentaire (« H9 D21 3L »), sinon son
- * numéro (« n°23 »), pour distinguer des objets de même nom. Même règle que Text.itemDetail.
- */
-export function itemDetail(comment: string | null | undefined, id: number): string {
-  const text = (comment ?? '').trim();
-  return text || `n°${id}`;
-}
-
 export function plural(n: number, word: string): string {
   return `${n} ${n > 1 ? word.replace(/(\S)(?=\s|$)/g, '$1s') : word}`;
 }

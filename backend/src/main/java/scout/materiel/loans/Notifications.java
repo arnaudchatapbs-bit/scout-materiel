@@ -118,7 +118,10 @@ public class Notifications {
     private static String linesText(List<LoanRequest.Line> lines, boolean withLocation) {
         StringBuilder text = new StringBuilder();
         for (LoanRequest.Line line : lines) {
-            text.append("- ").append(line.itemName).append(" · ").append(line.itemDetail);
+            text.append("- ").append(line.itemName);
+            if (!line.itemComment.isEmpty()) {
+                text.append(" · ").append(line.itemComment);
+            }
             if (line.itemReference != null) {
                 text.append(" [").append(line.itemReference).append("]");
             }

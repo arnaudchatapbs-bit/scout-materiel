@@ -33,7 +33,7 @@ export class RequestRow {
   link = computed(() => `${this.base()}/${this.request().id}`);
   pending = computed(() => this.request().lines.filter((l) => l.status === 'en_attente').length);
   summary = computed(() => {
-    const names = this.request().lines.map((l) => `${l.itemName} · ${l.itemDetail} × ${l.quantity}`);
+    const names = this.request().lines.map((l) => `${l.itemName}${l.itemComment ? ' · ' + l.itemComment : ''} × ${l.quantity}`);
     return names.length > 3 ? names.slice(0, 3).join(', ') + '…' : names.join(', ');
   });
 }

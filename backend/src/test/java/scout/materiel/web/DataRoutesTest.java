@@ -197,14 +197,14 @@ class DataRoutesTest {
     }
 
     @Test
-    void requestLinesShowTheCommentOrTheItemNumber() {
+    void requestLinesCarryTheItemComment() {
         f.services.db.tx(tx -> tx.update("UPDATE items SET comment = 'H20 D15 5L' WHERE id = ?", tent));
         f.services.loans.addToCart(guest, stove, 1);
         long id = submitRequest();
         Map<Long, String> details = f.services.loans.findRequest(id).orElseThrow().lines.stream()
-                .collect(Collectors.toMap(l -> l.itemId, l -> l.itemDetail));
+                .collect(Collectors.toMap(l -> l.itemId, l -> l.itemComment));
         assertEquals("H20 D15 5L", details.get(tent));
-        assertEquals("n°" + stove, details.get(stove));
+        assertEquals("", details.get(stove));
     }
 
     @Test

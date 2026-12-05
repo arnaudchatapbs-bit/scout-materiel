@@ -422,7 +422,7 @@ public class LoanService {
                     line.id = rs.getLong("id");
                     line.itemId = rs.getLong("item_id");
                     line.itemName = rs.getString("item_name");
-                    line.itemDetail = Text.itemDetail(rs.getString("item_comment"), line.itemId);
+                    line.itemComment = Text.orEmpty(rs.getString("item_comment"));
                     line.itemReference = rs.getString("item_reference");
                     line.itemLocation = rs.getString("item_location");
                     line.itemQuantity = rs.getInt("item_quantity");
