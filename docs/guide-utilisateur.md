@@ -106,7 +106,7 @@ L'accueil ajoute deux cartes : **Demandes à traiter** (avec le nombre en attent
 
 ![Accueil de l'administrateur](captures/20-accueil-admin.png)
 
-**Gestion** regroupe six rubriques : Demandes, Matériel, Catégories, Comptes, Import Excel et Réglages.
+**Gestion** regroupe six rubriques : Demandes, Matériel, Catégories, Comptes, Données et Réglages.
 
 ![Le menu Gestion](captures/21-gestion.png)
 
@@ -175,7 +175,7 @@ Sur la fiche d'un compte, **✉️ Renvoyer l'invitation** envoie un nouveau lie
 
 ### Mettre à jour l'inventaire par Excel
 
-**Gestion › Import Excel** charge la nomenclature (.xlsx, onglet « Nomenclature »). L'import peut être relancé sans risque : les objets existants sont mis à jour, pas dupliqués.
+**Gestion › Données › Importer un fichier Excel** charge la nomenclature (.xlsx, onglet « Nomenclature »). L'import peut être relancé sans risque : les objets existants sont mis à jour, pas dupliqués.
 
 1. Choisissez le fichier et vérifiez le nom de l'onglet.
 2. Laissez cochée **Simulation** et cliquez sur **Simuler** : le rapport s'affiche sans rien enregistrer.

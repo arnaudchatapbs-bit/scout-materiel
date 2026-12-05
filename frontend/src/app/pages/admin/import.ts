@@ -11,7 +11,7 @@ import { Errors } from '../../shared/ui';
   selector: 'app-import',
   imports: [FormsModule, RouterLink, Errors],
   template: `
-    <nav class="crumbs"><a routerLink="/gestion">Gestion</a></nav>
+    <nav class="crumbs"><a routerLink="/gestion">Gestion</a><span class="sep">›</span><a routerLink="/gestion/donnees">Données</a></nav>
     <div class="page-head">
       <div class="titles">
         <h1>Import Excel</h1>

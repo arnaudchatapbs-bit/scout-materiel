@@ -152,7 +152,7 @@ La reprise ne fonctionne que dans une base vide : si vous avez déjà créé un 
 ./scripts/scout-materiel.sh import-nomenclature nomenclature_24_01_B_vue_arborescente.xlsx
 ```
 
-L'import peut aussi se faire depuis l'application : **Gestion → Import Excel** (avec simulation).
+L'import peut aussi se faire depuis l'application : **Gestion → Données → Importer un fichier Excel** (avec simulation).
 
 Vérifiez les e-mails : `./scripts/scout-materiel.sh test-email votre-adresse@gmail.com`
 
