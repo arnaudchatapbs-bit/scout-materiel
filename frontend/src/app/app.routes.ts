@@ -49,6 +49,8 @@ export const routes: Routes = [
             loadComponent: () => import('./pages/admin/settings').then((m) => m.Settings) },
           { path: 'import', title: 'Import Excel · Gestion',
             loadComponent: () => import('./pages/admin/import').then((m) => m.Import) },
+          { path: 'donnees', title: 'Données · Gestion',
+            loadComponent: () => import('./pages/admin/data').then((m) => m.Data) },
         ],
       },
       { path: '**', title: 'Page introuvable · Scout Matériel',

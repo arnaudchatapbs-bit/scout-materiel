@@ -276,6 +276,32 @@ public class InventoryService {
         });
     }
 
+    /** Ce que « Vider le matériel » a supprimé. */
+    public static class ClearReport {
+        public long items;
+        public long categories;
+        public long requests;
+    }
+
+    /**
+     * Vide tout l'inventaire (objets, catégories) avant un nouvel import. Les demandes et les
+     * paniers pointent vers les objets : ils sont supprimés aussi. Les comptes sont conservés.
+     */
+    public ClearReport clearAll() {
+        return db.tx(tx -> {
+            ClearReport report = new ClearReport();
+            report.items = tx.count("SELECT COUNT(*) FROM items");
+            report.categories = tx.count("SELECT COUNT(*) FROM categories");
+            report.requests = tx.count("SELECT COUNT(*) FROM requests");
+            tx.update("DELETE FROM request_lines");
+            tx.update("DELETE FROM requests");
+            tx.update("DELETE FROM cart_items");
+            tx.update("DELETE FROM items");
+            tx.update("DELETE FROM categories");
+            return report;
+        });
+    }
+
     // Catégories (admin) ---------------------------------------------------------------------
 
     public static class CategoryRow {

@@ -43,6 +43,11 @@ import { PluralPipe } from '../../core/format';
           <span class="card-title">Import Excel</span>
           <span class="card-text">Mettre à jour l'inventaire depuis la nomenclature (.xlsx).</span>
         </a>
+        <a routerLink="/gestion/donnees" class="card">
+          <span class="card-icon">💾</span>
+          <span class="card-title">Données</span>
+          <span class="card-text">Sauvegarder ou restaurer la base, exporter le matériel en Excel, vider la liste.</span>
+        </a>
         <a routerLink="/gestion/reglages" class="card">
           <span class="card-icon">⚙️</span>
           <span class="card-title">Réglages</span>

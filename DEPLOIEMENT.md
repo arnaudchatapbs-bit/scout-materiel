@@ -188,6 +188,10 @@ Sauvegarde immédiate : `./scripts/scout-materiel.sh sauvegarder` (ajoutez `--em
 
 ### Restaurer une sauvegarde
 
+Le plus simple : **Gestion › Données** (télécharger une sauvegarde, en restaurer une, exporter le matériel en Excel, vider la liste). La restauration se fait application en marche ; la base actuelle est d'abord sauvegardée dans `data/backups/` (`db-…-avant-restauration.sqlite3.gz`, de même `…-avant-vidage` avant de vider le matériel).
+
+En ligne de commande (si le site ne répond plus) :
+
 ```bash
 sudo systemctl stop scout-materiel
 ./scripts/scout-materiel.sh restaurer data/backups/db-20261027-033000.sqlite3.gz

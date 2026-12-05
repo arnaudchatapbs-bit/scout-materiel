@@ -322,6 +322,17 @@ public class LoanService {
         });
     }
 
+    /** L'admin supprime une demande et toutes ses lignes (les réservations sont libérées). */
+    public void deleteRequest(long requestId) {
+        db.tx(tx -> {
+            // Les lignes partent avec la demande (ON DELETE CASCADE)
+            if (tx.update("DELETE FROM requests WHERE id = ?", requestId) == 0) {
+                throw ApiError.notFound("Demande introuvable.");
+            }
+            return null;
+        });
+    }
+
     // Lecture -----------------------------------------------------------------------------
 
     private static final String REQUEST_SQL =

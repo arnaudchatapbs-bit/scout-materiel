@@ -92,6 +92,9 @@ interface Draft {
           </div>
         }
       </form>
+      <div class="panel-actions">
+        <button class="btn danger small" type="button" (click)="remove()" [disabled]="busy()">🗑️ Supprimer la demande</button>
+      </div>
     } @else {
       <p class="loading">Chargement…</p>
     }
@@ -147,6 +150,25 @@ export class ManageRequest {
 
   bulk(kind: 'reserve_all' | 'return_all'): void {
     this.send({ bulk: kind });
+  }
+
+  remove(): void {
+    const r = this.request()!;
+    if (!confirm(`Supprimer définitivement la demande n°${r.id} de ${r.requesterName} ?\n\nToutes ses lignes disparaissent et les articles réservés redeviennent disponibles. Aucun e-mail n'est envoyé.`)) {
+      return;
+    }
+    this.busy.set(true);
+    this.api.delete(`/gestion/demandes/${r.id}`).subscribe({
+      next: () => {
+        this.messages.success(`Demande n°${r.id} supprimée.`);
+        this.auth.reload();
+        this.router.navigateByUrl('/gestion/demandes');
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.errors.set(errorMessages(e));
+      },
+    });
   }
 
   private send(body: unknown): void {

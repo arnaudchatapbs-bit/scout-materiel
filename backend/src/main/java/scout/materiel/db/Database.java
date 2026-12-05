@@ -133,6 +133,27 @@ public final class Database implements AutoCloseable {
         }
     }
 
+    /**
+     * Remplace tout le contenu de la base par celui du fichier SQLite donné (API de sauvegarde de
+     * SQLite, sur la connexion partagée : l'application continue de tourner), puis applique les
+     * migrations manquantes si la sauvegarde vient d'une version plus ancienne.
+     */
+    public void restoreFrom(Path file) {
+        lock.lock();
+        try {
+            try (Statement st = connection.createStatement()) {
+                st.executeUpdate("restore from \"" + file.toAbsolutePath() + "\"");
+            }
+            migrate();
+        } catch (SQLException e) {
+            throw new DbException(e);
+        } catch (IOException e) {
+            throw new IllegalStateException("Migration impossible après la restauration", e);
+        } finally {
+            lock.unlock();
+        }
+    }
+
     @Override
     public void close() {
         try {

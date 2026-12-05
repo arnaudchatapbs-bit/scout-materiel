@@ -218,6 +218,10 @@ public class AccountService {
         return db.read(tx -> tx.one("SELECT " + User.COLUMNS + " FROM users u WHERE u.id = ?", User::map, id));
     }
 
+    public Optional<User> findByUsername(String username) {
+        return db.read(tx -> tx.one("SELECT " + User.COLUMNS + " FROM users u WHERE u.username = ?", User::map, username));
+    }
+
     public List<User> listUsers() {
         return db.read(tx -> tx.list("SELECT " + User.COLUMNS + " FROM users u ORDER BY u.username COLLATE NOCASE", User::map));
     }

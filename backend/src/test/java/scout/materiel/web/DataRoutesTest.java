@@ -1,0 +1,210 @@
+package scout.materiel.web;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import io.javalin.Javalin;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+import org.dhatim.fastexcel.reader.ReadableWorkbook;
+import org.dhatim.fastexcel.reader.Row;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import scout.materiel.Fixtures;
+import scout.materiel.accounts.User;
+import scout.materiel.inventory.NomenclatureImporter;
+
+/** Sauvegarde, restauration, export Excel, vidage du matériel et suppression d'une demande. */
+class DataRoutesTest {
+    @TempDir
+    Path backups;
+    Fixtures f;
+    Javalin app;
+    HttpClient http = HttpClient.newHttpClient();
+    String base;
+    User guest;
+    long tent;
+    long stove;
+
+    @BeforeEach
+    void setUp() {
+        f = new Fixtures(Map.of("BACKUP_DIR", backups.toString()));
+        f.admin();
+        guest = f.guest();
+        long camping = f.category("Camping", null, false);
+        long tents = f.category("Tentes", camping, false);
+        tent = f.item("Tente 4 places", tents, 3);
+        stove = f.item("Réchaud", camping, 2);
+        app = WebApp.create(f.services).start("127.0.0.1", 0);
+        base = "http://127.0.0.1:" + app.port();
+    }
+
+    @AfterEach
+    void tearDown() {
+        app.stop();
+    }
+
+    HttpRequest.Builder request(String path, String cookie) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(base + path)).header("X-Requested-With", "test");
+        if (cookie != null) {
+            request.header("Cookie", cookie);
+        }
+        return request;
+    }
+
+    String login(String username) throws Exception {
+        HttpResponse<String> response = http.send(request("/api/auth/connexion", null)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"login\":\"" + username + "\",\"password\":\"" + Fixtures.PASSWORD + "\"}"))
+                .build(), HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode(), response.body());
+        return response.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
+    }
+
+    HttpResponse<byte[]> get(String path, String cookie) throws Exception {
+        return http.send(request(path, cookie).GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    HttpResponse<String> send(String method, String path, String cookie) throws Exception {
+        return http.send(request(path, cookie).method(method, HttpRequest.BodyPublishers.noBody()).build(),
+                HttpResponse.BodyHandlers.ofString());
+    }
+
+    HttpResponse<String> upload(String path, String cookie, String filename, byte[] content) throws Exception {
+        String boundary = "----limite" + System.nanoTime();
+        ByteArrayOutputStream body = new ByteArrayOutputStream();
+        body.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"fichier\"; filename=\"" + filename
+                + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+        body.write(content);
+        body.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+        return http.send(request(path, cookie).header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                .POST(HttpRequest.BodyPublishers.ofByteArray(body.toByteArray())).build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    long count(String table) {
+        return f.services.db.read(tx -> tx.count("SELECT COUNT(*) FROM " + table));
+    }
+
+    long submitRequest() {
+        f.services.loans.addToCart(guest, tent, 2);
+        return f.services.loans.submitCart(guest);
+    }
+
+    @Test
+    void guestsCannotUseDataRoutes() throws Exception {
+        String cookie = login("invite");
+        assertEquals(403, get("/api/gestion/sauvegarde", cookie).statusCode());
+        assertEquals(403, get("/api/gestion/export", cookie).statusCode());
+        assertEquals(403, send("POST", "/api/gestion/materiel/vider", cookie).statusCode());
+        assertEquals(403, upload("/api/gestion/restauration", cookie, "x.gz", new byte[]{1}).statusCode());
+        long id = submitRequest();
+        assertEquals(403, send("DELETE", "/api/gestion/demandes/" + id, cookie).statusCode());
+        assertEquals(2, count("items"));
+        assertEquals(1, count("requests"));
+    }
+
+    @Test
+    void backupCanBeDownloadedThenRestored() throws Exception {
+        String admin = login("chef");
+        HttpResponse<byte[]> backup = get("/api/gestion/sauvegarde", admin);
+        assertEquals(200, backup.statusCode());
+        assertTrue(backup.headers().firstValue("Content-Disposition").orElseThrow().contains(".sqlite3.gz"));
+
+        // Changements après la sauvegarde, effacés par la restauration
+        submitRequest();
+        f.services.db.tx(tx -> tx.update("DELETE FROM items WHERE id = ?", stove));
+        assertEquals(1, count("items"));
+
+        HttpResponse<String> restored = upload("/api/gestion/restauration", admin, "sauvegarde.sqlite3.gz", backup.body());
+        assertEquals(200, restored.statusCode(), restored.body());
+        assertTrue(restored.body().contains("\"relogin\":false"));
+        assertEquals(2, count("items"));
+        assertEquals(0, count("requests"));
+        // L'admin reste connecté grâce au nouveau cookie
+        String cookie = restored.headers().firstValue("Set-Cookie").orElseThrow().split(";")[0];
+        assertEquals(200, get("/api/auth/moi", cookie).statusCode());
+        // Sauvegarde de sécurité de l'ancienne base (en plus de celle téléchargée)
+        try (var files = Files.list(backups)) {
+            assertEquals(2, files.filter(p -> p.getFileName().toString().startsWith("db-")).count());
+        }
+    }
+
+    @Test
+    void restoreRefusesAnythingButABackup() throws Exception {
+        String admin = login("chef");
+        HttpResponse<String> response = upload("/api/gestion/restauration", admin, "photo.gz", "pas une base".getBytes(StandardCharsets.UTF_8));
+        assertEquals(400, response.statusCode());
+        assertTrue(response.body().contains("sauvegarde"));
+        assertEquals(2, count("items"));
+    }
+
+    @Test
+    void exportIsAReimportableNomenclature() throws Exception {
+        String admin = login("chef");
+        HttpResponse<byte[]> export = get("/api/gestion/export", admin);
+        assertEquals(200, export.statusCode());
+        List<List<String>> rows;
+        try (ReadableWorkbook workbook = new ReadableWorkbook(new ByteArrayInputStream(export.body()));
+             var stream = workbook.findSheet("Nomenclature").orElseThrow().openStream()) {
+            rows = stream.map(r -> cells(r)).collect(Collectors.toList());
+        }
+        assertEquals(3, rows.size());
+        assertEquals("Famille", rows.get(0).get(0));
+        assertEquals(List.of("Camping", "", "", "", "Réchaud", "", "2"), rows.get(1).subList(0, 7));
+        assertEquals(List.of("Camping", "Tentes", "", "", "Tente 4 places", "", "3"), rows.get(2).subList(0, 7));
+
+        // Vidé puis réimporté : on retrouve le même matériel
+        assertEquals(200, send("POST", "/api/gestion/materiel/vider", admin).statusCode());
+        NomenclatureImporter.Report report = new NomenclatureImporter(f.services.db)
+                .run(new ByteArrayInputStream(export.body()), "Nomenclature", false);
+        assertEquals(2, report.created);
+        assertEquals(2, report.categoriesCreated);
+    }
+
+    private static List<String> cells(Row row) {
+        return row.stream().map(c -> c == null ? "" : c.getText() == null ? "" : c.getText().replaceAll("\\.0$", ""))
+                .collect(Collectors.toList());
+    }
+
+    @Test
+    void clearingRemovesItemsCategoriesAndRequestsButKeepsAccounts() throws Exception {
+        submitRequest();
+        String admin = login("chef");
+        HttpResponse<String> response = send("POST", "/api/gestion/materiel/vider", admin);
+        assertEquals(200, response.statusCode(), response.body());
+        assertTrue(response.body().contains("\"items\":2"));
+        assertEquals(0, count("items"));
+        assertEquals(0, count("categories"));
+        assertEquals(0, count("requests"));
+        assertEquals(0, count("request_lines"));
+        assertEquals(2, count("users"));
+        try (var files = Files.list(backups)) {
+            assertEquals(1, files.count());
+        }
+    }
+
+    @Test
+    void adminCanDeleteARequest() throws Exception {
+        long id = submitRequest();
+        f.setLineStatus(id, "reservee");
+        String admin = login("chef");
+        assertEquals(204, send("DELETE", "/api/gestion/demandes/" + id, admin).statusCode());
+        assertEquals(0, count("requests"));
+        assertEquals(0, count("request_lines"));
+        assertEquals(404, send("DELETE", "/api/gestion/demandes/" + id, admin).statusCode());
+        assertFalse(f.services.loans.findRequest(id).isPresent());
+    }
+}

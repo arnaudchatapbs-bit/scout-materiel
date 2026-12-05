@@ -10,9 +10,13 @@ import io.javalin.http.staticfiles.Location;
 import io.javalin.json.JavalinJackson;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import org.eclipse.jetty.util.thread.QueuedThreadPool;
 import org.slf4j.Logger;
@@ -24,9 +28,11 @@ import scout.materiel.accounts.User;
 import scout.materiel.common.ApiError;
 import scout.materiel.db.Database;
 import scout.materiel.inventory.InventoryService;
+import scout.materiel.inventory.NomenclatureExporter;
 import scout.materiel.inventory.NomenclatureImporter;
 import scout.materiel.loans.LoanRequest;
 import scout.materiel.loans.LoanService;
+import scout.materiel.ops.Backup;
 
 /**
  * API JSON sous /api, consommée par le front-end Angular.
@@ -269,6 +275,10 @@ public final class WebApp {
             int changed = services.loans.applyDecisions(pathId(ctx), form.bulk, form.decisions);
             ctx.json(Map.of("changed", changed));
         });
+        app.delete("/api/gestion/demandes/{id}", ctx -> {
+            services.loans.deleteRequest(pathId(ctx));
+            ctx.status(204);
+        });
 
         app.get("/api/gestion/materiel", ctx -> ctx.json(services.inventory.adminItems(
                 longParam(ctx, "cat"), ctx.queryParam("q"), ctx.queryParam("etat"))));
@@ -331,6 +341,57 @@ public final class WebApp {
                 throw ApiError.invalid("Lecture du fichier impossible.");
             }
         });
+        dataRoutes(app);
+    }
+
+    // Données : sauvegarde, restauration, export Excel, vidage (admin) --------------------------------
+
+    private void dataRoutes(Javalin app) {
+        app.get("/api/gestion/export", ctx -> {
+            ctx.contentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            attachment(ctx, "materiel-" + LocalDate.now() + ".xlsx");
+            new NomenclatureExporter(services.db).write(ctx.outputStream());
+        });
+        app.get("/api/gestion/sauvegarde", ctx -> {
+            // Écrite aussi dans le dossier des sauvegardes du serveur (rotation habituelle)
+            Path backup = Backup.run(services, Path.of(services.config.backupDir), 30, false, new StringBuilder());
+            ctx.contentType("application/gzip");
+            attachment(ctx, "scout-materiel-" + backup.getFileName().toString().replaceFirst("^db-", ""));
+            ctx.result(Files.newInputStream(backup));
+        });
+        app.post("/api/gestion/restauration", ctx -> {
+            UploadedFile file = ctx.uploadedFile("fichier");
+            if (file == null) {
+                throw ApiError.invalid("Choisissez un fichier de sauvegarde (.sqlite3.gz).");
+            }
+            String username = user(ctx).username;
+            Path safety;
+            try (InputStream in = file.content()) {
+                safety = Backup.restoreLive(services, in);
+            }
+            LOG.warn("Base restaurée depuis « {} » par {} (ancienne base : {})", file.filename(), username, safety);
+            // Les sessions viennent de la sauvegarde : on reconnecte l'admin s'il y existe encore
+            Optional<User> again = services.accounts.findByUsername(username).filter(Roles::isAdmin);
+            if (again.isPresent()) {
+                setSessionCookie(ctx, services.accounts.createSession(again.get().id), services.config.sessionDays * 86_400);
+            } else {
+                setSessionCookie(ctx, "", 0);
+            }
+            ctx.json(Map.of("safety", safety.getFileName().toString(), "relogin", again.isEmpty()));
+        });
+        app.post("/api/gestion/materiel/vider", ctx -> {
+            Path safety = Backup.safetyCopy(services, "avant-vidage");
+            InventoryService.ClearReport report = services.inventory.clearAll();
+            LOG.warn("Matériel vidé par {} ({} objets, {} demandes ; sauvegarde : {})",
+                    user(ctx).username, report.items, report.requests, safety);
+            ctx.json(Map.of("items", report.items, "categories", report.categories, "requests", report.requests,
+                    "safety", safety.getFileName().toString()));
+        });
+    }
+
+    private static void attachment(Context ctx, String filename) {
+        ctx.header("Content-Disposition", "attachment; filename=\"" + filename + "\"");
+        ctx.header("Cache-Control", "no-store");
     }
 
     public static class SettingsForm {

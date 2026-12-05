@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.zip.GZIPInputStream;
 import java.util.zip.GZIPOutputStream;
 import scout.materiel.Services;
+import scout.materiel.common.ApiError;
 
 /**
  * Sauvegarde à chaud de la base (VACUUM INTO : copie cohérente sans arrêter l'application),
@@ -31,8 +32,17 @@ public final class Backup {
     }
 
     public static Path run(Services services, Path folder, int keep, boolean email, StringBuilder log) throws Exception {
+        return run(services, folder, keep, email, log, "");
+    }
+
+    /** Sauvegarde de sécurité avant une opération destructive (suffixe : « avant-vidage »…). */
+    public static Path safetyCopy(Services services, String label) throws Exception {
+        return run(services, Path.of(services.config.backupDir), 30, false, new StringBuilder(), "-" + label);
+    }
+
+    private static Path run(Services services, Path folder, int keep, boolean email, StringBuilder log, String suffix) throws Exception {
         Files.createDirectories(folder);
-        Path destination = folder.resolve("db-" + LocalDateTime.now().format(STAMP) + ".sqlite3.gz");
+        Path destination = folder.resolve("db-" + LocalDateTime.now().format(STAMP) + suffix + ".sqlite3.gz");
         Path raw = Files.createTempFile(folder, "backup-", ".sqlite3");
         Files.delete(raw);
         try {
@@ -111,6 +121,43 @@ public final class Backup {
             return safety;
         } finally {
             Files.deleteIfExists(raw);
+        }
+    }
+
+    /**
+     * Restauration depuis la page Gestion, application en marche : le fichier envoyé (.sqlite3 ou
+     * .sqlite3.gz) est vérifié, la base actuelle est d'abord sauvegardée dans le dossier des
+     * sauvegardes, puis son contenu est remplacé. Renvoie la sauvegarde de sécurité.
+     */
+    public static Path restoreLive(Services services, InputStream upload) throws Exception {
+        Path folder = Path.of(services.config.backupDir);
+        Files.createDirectories(folder);
+        Path received = Files.createTempFile(folder, "envoi-", ".tmp");
+        Path raw = Files.createTempFile(folder, "restauration-", ".sqlite3");
+        try {
+            Files.copy(upload, received, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            try (InputStream in = isGzip(received) ? new GZIPInputStream(Files.newInputStream(received)) : Files.newInputStream(received)) {
+                Files.copy(in, raw, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                throw ApiError.invalid("Fichier illisible : choisissez une sauvegarde .sqlite3.gz de Scout Matériel.");
+            }
+            try {
+                check(raw);
+            } catch (SQLException | IllegalStateException e) {
+                throw ApiError.invalid("Ce fichier n'est pas une sauvegarde valide de Scout Matériel.");
+            }
+            Path safety = safetyCopy(services, "avant-restauration");
+            services.db.restoreFrom(raw);
+            return safety;
+        } finally {
+            Files.deleteIfExists(received);
+            Files.deleteIfExists(raw);
+        }
+    }
+
+    private static boolean isGzip(Path file) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            return in.read() == 0x1f && in.read() == 0x8b;
         }
     }
 

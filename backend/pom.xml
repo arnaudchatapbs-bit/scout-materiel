@@ -45,6 +45,12 @@
       <version>0.19.0</version>
     </dependency>
     <dependency>
+      <!-- Export Excel du matériel (Java pur, Java 8+) ; aussi utilisé par les tests d'import -->
+      <groupId>org.dhatim</groupId>
+      <artifactId>fastexcel</artifactId>
+      <version>0.19.0</version>
+    </dependency>
+    <dependency>
       <groupId>org.eclipse.angus</groupId>
       <artifactId>angus-mail</artifactId>
       <version>2.0.4</version>
@@ -55,13 +61,6 @@
       <version>2.0.17</version>
     </dependency>
 
-    <dependency>
-      <!-- Écriture de classeurs Excel dans les tests d'import -->
-      <groupId>org.dhatim</groupId>
-      <artifactId>fastexcel</artifactId>
-      <version>0.19.0</version>
-      <scope>test</scope>
-    </dependency>
     <dependency>
       <groupId>org.junit.jupiter</groupId>
       <artifactId>junit-jupiter</artifactId>
