@@ -22,7 +22,7 @@ import { LineStatusBadge, RequestStatusBadge } from '../../shared/ui';
         @for (line of r.lines; track line.id) {
           <li class="row">
             <a class="row-main" [routerLink]="['/materiel', line.itemId]">
-              <span class="row-title">{{ line.itemName }} × {{ line.quantity }}</span>
+              <span class="row-title">{{ line.itemName }} <span class="muted">· {{ line.itemDetail }}</span> × {{ line.quantity }}</span>
               <span class="row-meta">
                 @if (line.itemReference) { <span class="ref">{{ line.itemReference }}</span> }
                 @if (line.itemLocation) { <span>📍 {{ line.itemLocation }}</span> }

@@ -197,6 +197,17 @@ class DataRoutesTest {
     }
 
     @Test
+    void requestLinesShowTheCommentOrTheItemNumber() {
+        f.services.db.tx(tx -> tx.update("UPDATE items SET comment = 'H20 D15 5L' WHERE id = ?", tent));
+        f.services.loans.addToCart(guest, stove, 1);
+        long id = submitRequest();
+        Map<Long, String> details = f.services.loans.findRequest(id).orElseThrow().lines.stream()
+                .collect(Collectors.toMap(l -> l.itemId, l -> l.itemDetail));
+        assertEquals("H20 D15 5L", details.get(tent));
+        assertEquals("n°" + stove, details.get(stove));
+    }
+
+    @Test
     void adminCanDeleteARequest() throws Exception {
         long id = submitRequest();
         f.setLineStatus(id, "reservee");

@@ -414,7 +414,7 @@ public class LoanService {
             return requests;
         }
         Map<Long, LoanRequest> byId = requests.stream().collect(Collectors.toMap(r -> r.id, Function.identity()));
-        tx.list("SELECT l.*, i.name AS item_name, i.reference AS item_reference, i.location AS item_location,"
+        tx.list("SELECT l.*, i.name AS item_name, i.comment AS item_comment, i.reference AS item_reference, i.location AS item_location,"
                         + " i.quantity AS item_quantity FROM request_lines l JOIN items i ON i.id = l.item_id"
                         + " WHERE l.request_id IN (" + Tx.placeholders(byId.keySet()) + ") ORDER BY i.name COLLATE NOCASE",
                 rs -> {
@@ -422,6 +422,7 @@ public class LoanService {
                     line.id = rs.getLong("id");
                     line.itemId = rs.getLong("item_id");
                     line.itemName = rs.getString("item_name");
+                    line.itemDetail = Text.itemDetail(rs.getString("item_comment"), line.itemId);
                     line.itemReference = rs.getString("item_reference");
                     line.itemLocation = rs.getString("item_location");
                     line.itemQuantity = rs.getInt("item_quantity");

@@ -33,6 +33,8 @@ public class LoanRequest {
         public long id;
         public long itemId;
         public String itemName;
+        /** Commentaire de l'objet, sinon « n°id » (voir Text.itemDetail). */
+        public String itemDetail;
         public String itemReference;
         public String itemLocation;
         public int quantity;

@@ -90,6 +90,8 @@ export interface RequestLine {
   id: number;
   itemId: number;
   itemName: string;
+  /** Commentaire de l'objet, sinon « n°id ». */
+  itemDetail: string;
   itemReference?: string;
   itemLocation?: string;
   quantity: number;

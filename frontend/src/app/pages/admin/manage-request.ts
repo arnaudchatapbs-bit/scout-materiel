@@ -51,7 +51,7 @@ interface Draft {
             <li class="row-block">
               <div class="row" style="padding: 0; border: 0">
                 <a class="row-main" [routerLink]="['/materiel', line.itemId]">
-                  <span class="row-title">{{ line.itemName }} × {{ line.quantity }}</span>
+                  <span class="row-title">{{ line.itemName }} <span class="muted">· {{ line.itemDetail }}</span> × {{ line.quantity }}</span>
                   <span class="row-meta">
                     @if (line.itemReference) { <span class="ref">{{ line.itemReference }}</span> }
                     @if (line.itemLocation) { <span>📍 {{ line.itemLocation }}</span> }

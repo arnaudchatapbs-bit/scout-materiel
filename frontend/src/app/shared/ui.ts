@@ -1,6 +1,6 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LINE_STATUS, PluralPipe, REQUEST_STATUS } from '../core/format';
+import { LINE_STATUS, PluralPipe, REQUEST_STATUS, itemDetail } from '../core/format';
 import { CategoryRef, Item, LineStatus, RequestStatus } from '../core/models';
 
 /**
@@ -45,7 +45,7 @@ export class Availability {
     @let it = item();
     <li class="row" [class.inactive]="!it.active" [id]="'objet-' + it.id">
       <a class="row-main" [routerLink]="link()">
-        <span class="row-title">{{ it.name }}</span>
+        <span class="row-title">{{ it.name }} <span class="muted">· {{ detail() }}</span></span>
         <span class="row-meta">
           @if (it.reference) { <span class="ref">{{ it.reference }}</span> }
           @if (it.location) { <span>📍 {{ it.location }}</span> }
@@ -69,6 +69,7 @@ export class ItemRow {
   /** Lien de la ligne (fiche publique par défaut, formulaire en gestion). */
   href = input<string | null>(null);
   link = computed(() => this.href() ?? `/materiel/${this.item().id}`);
+  detail = computed(() => itemDetail(this.item().comment, this.item().id));
 }
 
 @Component({
