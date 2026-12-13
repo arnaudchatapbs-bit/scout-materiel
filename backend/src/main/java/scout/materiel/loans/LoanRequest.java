@@ -17,6 +17,8 @@ public class LoanRequest {
     /** Période AAAA-MM-JJ, incluse (null pour les anciennes demandes). */
     public String startDate;
     public String endDate;
+    /** Informations complémentaires de l'invité (vide s'il n'a rien écrit). */
+    public String message;
     /** Validation par l'admin (null : à valider, la demande est dans l'onglet À traiter). */
     public String validatedAt;
 

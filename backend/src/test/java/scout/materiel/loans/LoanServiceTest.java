@@ -324,6 +324,24 @@ class LoanServiceTest {
     }
 
     @Test
+    void extraInformationGoesAtTheEndOfTheAdminMailOnly() {
+        draft(guest, 3, 4);
+        loans.addToCart(guest, economes, 1);
+        long id = loans.submitCart(guest, "  Retrait vendredi 18 h, merci !  ");
+        LoanRequest request = loans.findRequest(id).orElseThrow();
+        assertEquals("Retrait vendredi 18 h, merci !", request.message);
+        f.services.notifications.newRequest(request);
+        String adminMail = f.services.mailer.outbox.get(0).body;
+        assertTrue(adminMail.contains("Informations complémentaires de "), adminMail);
+        assertTrue(adminMail.indexOf("Retrait vendredi 18 h") > adminMail.indexOf("/gestion/demandes/" + id), "en fin de mail");
+        assertFalse(f.services.mailer.outbox.get(1).body.contains("Retrait vendredi"), "pas dans la confirmation de l'invité");
+
+        long withoutMessage = reserve(other, 1, 3, 4);
+        f.services.notifications.newRequest(loans.findRequest(withoutMessage).orElseThrow());
+        assertFalse(f.services.mailer.outbox.get(2).body.contains("Informations complémentaires"));
+    }
+
+    @Test
     void notificationRecipientsSetInManagementWinOverDefaults() {
         assertEquals(List.of("chef@example.org"), f.services.notifications.adminRecipients(), "par défaut : les comptes admin");
         f.services.notifications.saveRecipients(" materiel@scouts.fr, Tresorier@scouts.fr ;tresorier@SCOUTS.fr,");

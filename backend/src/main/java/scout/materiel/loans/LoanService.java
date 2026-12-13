@@ -233,9 +233,18 @@ public class LoanService {
     /**
      * Envoie la demande en préparation : ses articles sont réservés tout de suite pour ses dates,
      * après avoir revérifié la disponibilité sur cette période (transaction IMMEDIATE : deux invités
-     * ne peuvent pas réserver le même dernier exemplaire).
+     * ne peuvent pas réserver le même dernier exemplaire). message : informations complémentaires
+     * pour l'admin (facultatif).
      */
     public long submitCart(User user) {
+        return submitCart(user, null);
+    }
+
+    public long submitCart(User user, String message) {
+        String note = Text.orEmpty(message);
+        if (note.length() > 2000) {
+            throw ApiError.invalid("Les informations complémentaires ne doivent pas dépasser 2000 caractères.");
+        }
         return db.tx(tx -> {
             Draft draft = draft(tx, user.id).orElseThrow(() -> ApiError.invalid("Créez d'abord votre demande (nom et dates)."));
             if (draft.period().start.isBefore(LocalDate.now())) {
@@ -269,8 +278,8 @@ public class LoanService {
             }
 
             String now = Instant.now().toString();
-            long requestId = tx.insert("INSERT INTO requests (requester_id, created_at, updated_at, name, start_date, end_date)"
-                    + " VALUES (?, ?, ?, ?, ?, ?)", user.id, now, now, draft.name, draft.startDate, draft.endDate);
+            long requestId = tx.insert("INSERT INTO requests (requester_id, created_at, updated_at, name, start_date, end_date, message)"
+                    + " VALUES (?, ?, ?, ?, ?, ?, ?)", user.id, now, now, draft.name, draft.startDate, draft.endDate, note);
             for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
                 tx.update("INSERT INTO request_lines (request_id, item_id, quantity, status, reserved_at) VALUES (?, ?, ?, ?, ?)",
                         requestId, entry.getKey(), entry.getValue(), LineStatus.RESERVED.code, now);
@@ -459,7 +468,7 @@ public class LoanService {
     // Lecture -----------------------------------------------------------------------------
 
     private static final String REQUEST_SQL =
-            "SELECT r.id, r.requester_id, r.created_at, r.name, r.start_date, r.end_date, r.validated_at, u.username, u.first_name, u.last_name, u.email"
+            "SELECT r.id, r.requester_id, r.created_at, r.name, r.start_date, r.end_date, r.validated_at, r.message, u.username, u.first_name, u.last_name, u.email"
                     + " FROM requests r JOIN users u ON u.id = r.requester_id";
 
     public Optional<LoanRequest> findRequest(long id) {
@@ -547,6 +556,7 @@ public class LoanService {
             r.startDate = rs.getString("start_date");
             r.endDate = rs.getString("end_date");
             r.validatedAt = rs.getString("validated_at");
+            r.message = Text.orEmpty(rs.getString("message"));
             String full = (rs.getString("first_name") + " " + rs.getString("last_name")).trim();
             r.requesterName = full.isEmpty() ? rs.getString("username") : full;
             r.requesterEmail = rs.getString("email");

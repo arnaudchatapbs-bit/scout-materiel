@@ -74,7 +74,7 @@ Cliquez sur un objet pour ouvrir sa fiche : référence, quantité disponible, e
 
 Le panier liste vos articles avec leur chemin de rangement. Modifiez une quantité dans la case, retirez un article avec **×**. Le panier est gardé sur le serveur : vous le retrouvez sur un autre appareil.
 
-Quand tout est prêt, cliquez sur **Envoyer et réserver**. La disponibilité est revérifiée à ce moment : si un objet a été réservé entre-temps pour ces dates, un message l'indique et rien n'est envoyé. Sinon les articles sont réservés, vous recevez un e-mail de confirmation et l'administrateur est prévenu. Pour une autre sortie, créez une nouvelle demande.
+Avant l'envoi, le champ **Informations complémentaires** permet d'ajouter un mot pour l'administrateur (heure de retrait, besoin particulier…) : il est ajouté à la fin de son e-mail et affiché sur la demande. Quand tout est prêt, cliquez sur **Envoyer et réserver**. La disponibilité est revérifiée à ce moment : si un objet a été réservé entre-temps pour ces dates, un message l'indique et rien n'est envoyé. Sinon les articles sont réservés, vous recevez un e-mail de confirmation et l'administrateur est prévenu. Pour une autre sortie, créez une nouvelle demande.
 
 ![Le panier avant envoi](captures/10-panier.png)
 

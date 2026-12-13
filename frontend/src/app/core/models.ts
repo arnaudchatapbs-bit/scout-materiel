@@ -126,6 +126,8 @@ export interface LoanRequest {
   name: string;
   startDate?: string;
   endDate?: string;
+  /** Informations complémentaires de l'invité (vide s'il n'a rien écrit). */
+  message: string;
   /** Validation par l'admin (absente : demande à valider). */
   validatedAt?: string;
   status: RequestStatus;

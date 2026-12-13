@@ -94,6 +94,12 @@ function today(): string {
               </app-item-row>
             }
           </ul>
+          <label class="field" style="margin-top: 16px">
+            <span>Informations complémentaires</span>
+            <textarea name="message" [(ngModel)]="message" maxlength="2000"
+                      placeholder="Heure de retrait, besoin particulier… (facultatif)"></textarea>
+            <span class="help">Envoyé à l'administrateur avec votre demande.</span>
+          </label>
           <div class="panel-actions">
             <button class="btn block" type="button" (click)="submit()" [disabled]="busy()">
               {{ busy() ? 'Envoi…' : 'Envoyer et réserver' }}
@@ -123,6 +129,8 @@ export class Cart implements OnInit {
   busy = signal(false);
   editing = signal(false);
   form: Draft = { name: '', startDate: '', endDate: '' };
+  /** Informations complémentaires pour l'admin, envoyées avec la demande. */
+  message = '';
   readonly minDate = today();
 
   ngOnInit(): void {
@@ -203,7 +211,7 @@ export class Cart implements OnInit {
   submit(): void {
     this.busy.set(true);
     this.errors.set([]);
-    this.api.post<{ id: number; mailOk: boolean }>('/panier/envoyer').subscribe({
+    this.api.post<{ id: number; mailOk: boolean }>('/panier/envoyer', { message: this.message }).subscribe({
       next: (result) => {
         this.auth.setDraft(null);
         this.messages.success("Votre demande est envoyée : les articles vous sont réservés pour ces dates, en attendant la validation de l'administrateur.");

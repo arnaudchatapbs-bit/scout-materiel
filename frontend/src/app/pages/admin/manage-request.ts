@@ -49,6 +49,12 @@ interface Draft {
       </div>
 
       <app-errors [errors]="errors()" />
+      @if (r.message) {
+        <div class="panel" style="margin-bottom: 16px">
+          <h2>Informations complémentaires</h2>
+          <p style="margin: 0; white-space: pre-line">{{ r.message }}</p>
+        </div>
+      }
 
       <form (ngSubmit)="save()">
         <ul class="list">

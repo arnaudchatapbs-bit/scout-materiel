@@ -21,6 +21,12 @@ import { LineStatusBadge, RequestStatusBadge } from '../../shared/ui';
           </p>
         </div>
       </div>
+      @if (r.message) {
+        <div class="panel" style="margin-bottom: 16px">
+          <h2>Informations complémentaires</h2>
+          <p style="margin: 0; white-space: pre-line">{{ r.message }}</p>
+        </div>
+      }
       <ul class="list">
         @for (line of r.lines; track line.id) {
           <li class="row">

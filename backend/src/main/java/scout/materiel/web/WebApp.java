@@ -223,6 +223,11 @@ public final class WebApp {
 
     // Panier ------------------------------------------------------------------------------------
 
+    /** Envoi du panier : informations complémentaires pour l'admin (facultatives). */
+    public static class SubmitForm {
+        public String message;
+    }
+
     public static class CartForm {
         public long item;
         public Integer quantity;
@@ -246,7 +251,9 @@ public final class WebApp {
         });
         app.delete("/api/panier/{id}", ctx -> ctx.json(services.loans.updateCart(user(ctx), pathId(ctx), 0)));
         app.post("/api/panier/envoyer", ctx -> {
-            long id = services.loans.submitCart(user(ctx));
+            String body = ctx.body();
+            SubmitForm form = body.isBlank() ? new SubmitForm() : ctx.bodyAsClass(SubmitForm.class);
+            long id = services.loans.submitCart(user(ctx), form.message);
             // Les mails partent après l'enregistrement : une panne SMTP ne bloque rien
             LoanRequest request = services.loans.findRequest(id).orElseThrow();
             boolean mailOk = services.notifications.newRequest(request);

@@ -92,6 +92,7 @@ public class Notifications {
                         + description(request) + " :\n\n" + linesText(request.lines, true, true)
                         + "\nLes articles sont bloqués pour ces dates. Pour valider ou annuler la réservation :\n"
                         + config.siteUrl + "/gestion/demandes/" + request.id
+                        + extraInformation(request)
                         + "\n\n— Scout Matériel\n",
                 adminRecipients());
         String firstName = accounts.findUser(request.requesterId).map(u -> u.firstName.isEmpty() ? u.username : u.firstName)
@@ -105,6 +106,14 @@ public class Notifications {
                         + config.siteUrl + "/demandes/" + request.id + "\n\n— Scout Matériel\n",
                 request.requesterEmail == null || request.requesterEmail.isEmpty() ? List.of() : List.of(request.requesterEmail));
         return toAdmin && toGuest;
+    }
+
+    /** Informations complémentaires de l'invité, en fin de mail à l'admin (rien s'il n'a rien écrit). */
+    private static String extraInformation(LoanRequest request) {
+        if (request.message == null || request.message.isEmpty()) {
+            return "";
+        }
+        return "\n\nInformations complémentaires de " + request.requesterName + " :\n" + request.message;
     }
 
     /** « n°12 « Camp d'été » du 12/07/2026 au 20/07/2026 » */
