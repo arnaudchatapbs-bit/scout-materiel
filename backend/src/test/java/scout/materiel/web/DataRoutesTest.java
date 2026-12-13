@@ -323,4 +323,17 @@ class DataRoutesTest {
         f.services.inventory.clearAll();
         assertEquals(0, documentFiles(), "supprimé en vidant le matériel");
     }
+
+    @Test
+    void adminRequestListsAndPagesLoad() throws Exception {
+        long id = submitRequest();
+        String admin = login("chef");
+        for (String path : List.of("/api/gestion/demandes?onglet=a-traiter", "/api/gestion/demandes?onglet=en-cours",
+                "/api/gestion/demandes?onglet=toutes", "/api/gestion/demandes/" + id, "/api/auth/moi")) {
+            HttpResponse<byte[]> response = get(path, admin);
+            assertEquals(200, response.statusCode(), path + " : " + new String(response.body(), StandardCharsets.UTF_8));
+        }
+        String list = new String(get("/api/gestion/demandes?onglet=a-traiter", admin).body(), StandardCharsets.UTF_8);
+        assertTrue(list.contains("\"status\":\"a_valider\""), list);
+    }
 }

@@ -18,8 +18,8 @@ import { PluralPipe } from '../../core/format';
         <a routerLink="/gestion/demandes" class="card" [class.highlight]="me.pendingRequests">
           <span class="card-icon">📋</span>
           <span class="card-title">Demandes</span>
-          <span class="card-text">Réserver ou refuser chaque article, marquer les retours.</span>
-          <span class="card-foot">{{ me.pendingRequests ? (me.pendingRequests | plural: 'demande') + ' à traiter' : 'Rien en attente' }}</span>
+          <span class="card-text">Valider ou annuler les réservations, marquer les retours.</span>
+          <span class="card-foot">{{ me.pendingRequests ? (me.pendingRequests | plural: 'demande') + ' à traiter' : 'Rien à traiter' }}</span>
         </a>
         <a routerLink="/gestion/materiel" class="card">
           <span class="card-icon">📦</span>
