@@ -27,8 +27,12 @@ fi
 #   SerialGC       ramasse-miettes le plus léger, adapté à un seul cœur
 #   Xss            piles de threads plus petites (peu de threads, peu de récursion)
 #   Xshare:auto    réutilise l'archive de classes partagées du JDK si elle existe (démarrage plus rapide)
+#   namedGroups    TLS (Gmail) : courbe P-256, calculée en code natif, en premier. En Java 11, x25519
+#                  est écrit en Java pur : trop lent sur un ARMv6, Gmail coupe la connexion
+#                  (« Could not convert socket to TLS / Broken pipe »).
 exec "$JAVA" \
     -Xms32m -Xmx"${JVM_MAX_MEMORY:-128m}" -Xss512k \
     -XX:+UseSerialGC -XX:ReservedCodeCacheSize=32m -XX:MaxMetaspaceSize=96m \
     -Xshare:auto -Dfile.encoding=UTF-8 \
+    -Djdk.tls.namedGroups=secp256r1,secp384r1,x25519,x448 \
     -jar "$DIR/app/scout-materiel.jar" "$@"

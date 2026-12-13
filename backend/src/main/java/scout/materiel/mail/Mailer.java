@@ -39,6 +39,14 @@ public class Mailer {
         try {
             deliver(subject, body, recipients);
             return true;
+        } catch (Exception first) {
+            // Sur le Pi 1, la première négociation TLS (code pas encore compilé) peut être trop lente
+            // pour Gmail : un second essai, plus rapide, passe en général.
+            LOG.warn("Envoi du mail « {} » échoué ({}), nouvel essai", subject, first.getMessage());
+        }
+        try {
+            deliver(subject, body, recipients);
+            return true;
         } catch (Exception e) {
             LOG.error("Échec de l'envoi du mail « {} » à {}", subject, recipients, e);
             return false;
