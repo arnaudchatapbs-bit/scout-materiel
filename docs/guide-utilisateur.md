@@ -114,11 +114,13 @@ L'accueil ajoute deux cartes : **Demandes à traiter** (avec le nombre en attent
 
 ### Traiter une demande
 
-Chaque nouvelle demande déclenche un e-mail aux adresses choisies dans **Gestion › Réglages** (voir plus bas), avec la liste du matériel et son emplacement. Dans **Gestion › Demandes**, trois onglets trient les demandes : **À traiter** (au moins un article en attente), **Réservées** (matériel sorti) et **Toutes**.
+Chaque nouvelle demande déclenche un e-mail aux adresses choisies dans **Gestion › Réglages** (voir plus bas), avec la liste du matériel et son emplacement. Dans **Gestion › Demandes**, trois onglets trient les demandes : **À traiter** (demandes envoyées à valider, ou avec un article en attente), **Réservées** (réservations validées) et **Toutes**.
+
+Une demande envoyée bloque déjà son matériel pour ses dates, avec le statut « À valider ». Ouvrez-la et cliquez sur **✅ Valider la réservation** pour la confirmer (elle passe dans **Réservées**), ou sur **✖ Annuler la réservation** pour la refuser : ses articles sont marqués refusés et redeviennent disponibles pour ces dates. Dans les deux cas, l'invité voit le résultat dans **Mes demandes** (pas d'e-mail).
 
 ![Onglet À traiter](captures/22-demandes-a-traiter.png)
 
-Ouvrez la demande. Pour chaque article, vous voyez combien d'exemplaires sont disponibles et choisissez une **Décision** :
+Pour un article remis en attente (**Annuler la réservation** sur une ligne), ouvrez la demande. Pour chaque article, vous voyez combien d'exemplaires sont disponibles et choisissez une **Décision** :
 
 - **Réserver** : le matériel est bloqué pour l'invité. Pour un article demandé en plusieurs exemplaires, vous pouvez en réserver moins (champ **Quantité réservée**).
 - **Refuser** : l'article n'est pas prêté.

@@ -206,7 +206,7 @@ export class Cart implements OnInit {
     this.api.post<{ id: number; mailOk: boolean }>('/panier/envoyer').subscribe({
       next: (result) => {
         this.auth.setDraft(null);
-        this.messages.success('Votre demande est envoyée : les articles vous sont réservés pour ces dates.');
+        this.messages.success("Votre demande est envoyée : les articles vous sont réservés pour ces dates, en attendant la validation de l'administrateur.");
         if (!result.mailOk) {
           this.messages.warning("La demande est bien enregistrée, mais l'e-mail de notification n'a pas pu partir.");
         }

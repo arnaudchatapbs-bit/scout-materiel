@@ -304,6 +304,10 @@ public class LoanService {
     /** Raccourcis de la page de traitement. */
     public static final String RESERVE_ALL = "reserve_all";
     public static final String RETURN_ALL = "return_all";
+    /** Valider une demande envoyée : ses réservations sont confirmées, elle quitte « À traiter ». */
+    public static final String VALIDATE = "validate";
+    /** Annuler une demande envoyée : ses articles réservés ou en attente sont refusés et libérés. */
+    public static final String REFUSE_ALL = "refuse_all";
 
     /**
      * Applique les décisions de l'admin sur une demande, tout-ou-rien.
@@ -314,6 +318,27 @@ public class LoanService {
         return db.tx(tx -> {
             LoanRequest request = loadRequest(tx, requestId).orElseThrow(() -> ApiError.notFound("Demande introuvable."));
             Map<Long, LoanRequest.Line> lines = request.lines.stream().collect(Collectors.toMap(l -> l.id, Function.identity()));
+
+            String now = Instant.now().toString();
+            if (VALIDATE.equals(bulk)) {
+                if (request.validatedAt != null) {
+                    throw ApiError.invalid("Cette demande est déjà validée.");
+                }
+                if (request.lines.stream().noneMatch(l -> l.status == LineStatus.RESERVED)) {
+                    throw ApiError.invalid("Il n'y a plus d'article réservé à valider.");
+                }
+                tx.update("UPDATE requests SET validated_at = ?, updated_at = ? WHERE id = ?", now, now, requestId);
+                return 1;
+            }
+            if (REFUSE_ALL.equals(bulk)) {
+                int refused = tx.update("UPDATE request_lines SET status = ?, reserved_at = NULL WHERE request_id = ? AND status IN (?, ?)",
+                        LineStatus.REFUSED.code, requestId, LineStatus.RESERVED.code, LineStatus.PENDING.code);
+                if (refused == 0) {
+                    throw ApiError.invalid("Il n'y a plus d'article à annuler.");
+                }
+                tx.update("UPDATE requests SET validated_at = COALESCE(validated_at, ?), updated_at = ? WHERE id = ?", now, now, requestId);
+                return refused;
+            }
 
             List<Decision> todo = new ArrayList<>();
             if (RESERVE_ALL.equals(bulk)) {
@@ -329,7 +354,6 @@ public class LoanService {
             // Disponibilité sur les dates de la demande (ancienne demande sans dates : rien ne bloque)
             Map<Long, Integer> reserved = Availability.reservedQuantities(tx,
                     request.lines.stream().map(l -> l.itemId).collect(Collectors.toList()), request.period());
-            String now = Instant.now().toString();
             List<String> errors = new ArrayList<>();
             int changed = 0;
 
@@ -435,7 +459,7 @@ public class LoanService {
     // Lecture -----------------------------------------------------------------------------
 
     private static final String REQUEST_SQL =
-            "SELECT r.id, r.requester_id, r.created_at, r.name, r.start_date, r.end_date, u.username, u.first_name, u.last_name, u.email"
+            "SELECT r.id, r.requester_id, r.created_at, r.name, r.start_date, r.end_date, r.validated_at, u.username, u.first_name, u.last_name, u.email"
                     + " FROM requests r JOIN users u ON u.id = r.requester_id";
 
     public Optional<LoanRequest> findRequest(long id) {
@@ -471,23 +495,28 @@ public class LoanService {
         });
     }
 
-    /** Onglets de la gestion : a-traiter (lignes en attente), en-cours (lignes réservées), toutes. */
+    /** À traiter : un article en attente, ou des articles réservés pas encore validés par l'admin. */
+    private static final String TO_HANDLE = " WHERE r.id IN (SELECT request_id FROM request_lines WHERE status = ?)"
+            + " OR (r.validated_at IS NULL AND r.id IN (SELECT request_id FROM request_lines WHERE status = ?))";
+
+    /** Onglets de la gestion : a-traiter (à valider ou en attente), en-cours (réservées et validées), toutes. */
     public List<LoanRequest> manageList(String tab) {
         return db.read(tx -> {
             switch (tab == null ? "" : tab) {
                 case "en-cours":
-                    return loadRequests(tx, " WHERE r.id IN (SELECT request_id FROM request_lines WHERE status = ?)", LineStatus.RESERVED.code);
+                    return loadRequests(tx, " WHERE r.validated_at IS NOT NULL AND r.id IN (SELECT request_id FROM request_lines WHERE status = ?)",
+                            LineStatus.RESERVED.code);
                 case "toutes":
                     return loadRequests(tx, "");
                 default:
-                    return loadRequests(tx, " WHERE r.id IN (SELECT request_id FROM request_lines WHERE status = ?)", LineStatus.PENDING.code);
+                    return loadRequests(tx, TO_HANDLE, LineStatus.PENDING.code, LineStatus.RESERVED.code);
             }
         });
     }
 
-    /** Nombre de demandes ayant au moins un article en attente (badge du menu admin). */
+    /** Nombre de demandes à traiter (badge du menu admin). */
     public long pendingRequestCount() {
-        return db.read(tx -> tx.count("SELECT COUNT(DISTINCT request_id) FROM request_lines WHERE status = ?", LineStatus.PENDING.code));
+        return db.read(tx -> tx.count("SELECT COUNT(*) FROM requests r" + TO_HANDLE, LineStatus.PENDING.code, LineStatus.RESERVED.code));
     }
 
     private Optional<LoanRequest> loadRequest(Tx tx, long id) throws SQLException {
@@ -517,6 +546,7 @@ public class LoanService {
             r.name = rs.getString("name");
             r.startDate = rs.getString("start_date");
             r.endDate = rs.getString("end_date");
+            r.validatedAt = rs.getString("validated_at");
             String full = (rs.getString("first_name") + " " + rs.getString("last_name")).trim();
             r.requesterName = full.isEmpty() ? rs.getString("username") : full;
             r.requesterEmail = rs.getString("email");

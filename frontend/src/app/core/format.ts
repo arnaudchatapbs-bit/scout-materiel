@@ -52,6 +52,7 @@ export const LINE_STATUS: Record<LineStatus, { label: string; badge: string }> =
 
 export const REQUEST_STATUS: Record<RequestStatus, { label: string; badge: string }> = {
   en_attente: { label: 'En attente', badge: 'badge-info' },
+  a_valider: { label: 'À valider', badge: 'badge-warn' },
   reservee: { label: 'Réservée', badge: 'badge-ok' },
   terminee: { label: 'Terminée', badge: 'badge-muted' },
   annulee: { label: 'Annulée', badge: 'badge-muted' },

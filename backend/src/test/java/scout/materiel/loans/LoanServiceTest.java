@@ -122,7 +122,7 @@ class LoanServiceTest {
         assertEquals("Camp invite", request.name);
         assertEquals(day(10), request.startDate);
         assertEquals(day(15), request.endDate);
-        assertEquals("reservee", request.getStatus());
+        assertEquals("a_valider", request.getStatus(), "réservée, en attente de la validation de l'admin");
         assertEquals(LineStatus.RESERVED, request.lines.get(0).status);
         assertEquals(0, loans.cartCount(guest.id), "panier vidé");
         assertTrue(loans.draft(guest.id).isEmpty(), "il faut créer une nouvelle demande pour la suite");
@@ -264,12 +264,41 @@ class LoanServiceTest {
     void manageTabs() {
         long reserved = reserve(guest, 1, 1, 1);
         long unreserved = reserve(other, 1, 2, 2);
+        assertEquals(List.of(unreserved, reserved), ids(loans.manageList("a-traiter")), "demandes envoyées : à valider");
+        assertEquals(2, loans.pendingRequestCount());
+
+        loans.applyDecisions(reserved, LoanService.VALIDATE, null);
+        loans.applyDecisions(unreserved, LoanService.VALIDATE, null);
         loans.applyDecisions(unreserved, null, List.of(new LoanService.Decision(
                 loans.findRequest(unreserved).orElseThrow().lines.get(0).id, LoanService.UNRESERVE, null, null)));
         assertEquals(List.of(unreserved), ids(loans.manageList("a-traiter")));
         assertEquals(List.of(reserved), ids(loans.manageList("en-cours")));
         assertEquals(2, loans.manageList("toutes").size());
         assertEquals(1, loans.pendingRequestCount());
+    }
+
+    @Test
+    void adminValidatesASubmittedRequest() {
+        long id = reserve(guest, 2, 10, 12);
+        assertEquals(1, loans.applyDecisions(id, LoanService.VALIDATE, null));
+        LoanRequest request = loans.findRequest(id).orElseThrow();
+        assertEquals("reservee", request.getStatus());
+        assertEquals(LineStatus.RESERVED, request.lines.get(0).status);
+        assertTrue(loans.manageList("a-traiter").isEmpty());
+        assertThrows(ApiError.class, () -> loans.applyDecisions(id, LoanService.VALIDATE, null), "déjà validée");
+    }
+
+    @Test
+    void adminCancelsASubmittedRequestAndFreesTheItems() {
+        long id = reserve(guest, 5, 10, 12);
+        assertEquals(1, loans.applyDecisions(id, LoanService.REFUSE_ALL, null));
+        LoanRequest request = loans.findRequest(id).orElseThrow();
+        assertEquals(LineStatus.REFUSED, request.lines.get(0).status);
+        assertEquals("terminee", request.getStatus());
+        assertTrue(loans.manageList("a-traiter").isEmpty());
+        draft(other, 10, 12);
+        assertEquals(5, seenBy(other, economes).available, "articles libérés");
+        assertThrows(ApiError.class, () -> loans.applyDecisions(id, LoanService.REFUSE_ALL, null), "plus rien à annuler");
     }
 
     @Test

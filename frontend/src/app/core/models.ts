@@ -97,7 +97,7 @@ export interface CartChange {
 }
 
 export type LineStatus = 'en_attente' | 'reservee' | 'refusee' | 'annulee' | 'rendue';
-export type RequestStatus = 'en_attente' | 'reservee' | 'terminee' | 'annulee';
+export type RequestStatus = 'en_attente' | 'a_valider' | 'reservee' | 'terminee' | 'annulee';
 
 export interface RequestLine {
   id: number;
@@ -126,6 +126,8 @@ export interface LoanRequest {
   name: string;
   startDate?: string;
   endDate?: string;
+  /** Validation par l'admin (absente : demande à valider). */
+  validatedAt?: string;
   status: RequestStatus;
   lines: RequestLine[];
 }

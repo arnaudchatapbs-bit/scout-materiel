@@ -35,7 +35,12 @@ interface Draft {
             Envoyée le {{ r.createdAt | frDate: true }} · <app-request-status [status]="r.status" />
           </p>
         </div>
-        @if (hasPending() || hasReserved()) {
+        @if (toValidate()) {
+          <div class="actions">
+            <button class="btn small" type="button" (click)="validate()" [disabled]="busy()">✅ Valider la réservation</button>
+            <button class="btn danger small" type="button" (click)="refuseAll()" [disabled]="busy()">✖ Annuler la réservation</button>
+          </div>
+        } @else if (hasPending() || hasReserved()) {
           <div class="actions">
             @if (hasPending()) { <button class="btn small" type="button" (click)="bulk('reserve_all')" [disabled]="busy()">✅ Tout réserver</button> }
             @if (hasReserved()) { <button class="btn secondary small" type="button" (click)="bulk('return_all')" [disabled]="busy()">↩️ Tout marquer rendu</button> }
@@ -114,6 +119,8 @@ export class ManageRequest {
   busy = signal(false);
   hasPending = computed(() => this.request()?.lines.some((l) => l.status === 'en_attente') ?? false);
   hasReserved = computed(() => this.request()?.lines.some((l) => l.status === 'reservee') ?? false);
+  /** Demande envoyée par l'invité, matériel bloqué, en attente de la décision de l'admin. */
+  toValidate = computed(() => this.request()?.status === 'a_valider');
 
   constructor() {
     effect(() => this.load(this.id()));
@@ -153,6 +160,18 @@ export class ManageRequest {
     this.send({ bulk: kind });
   }
 
+  validate(): void {
+    this.send({ bulk: 'validate' }, 'Réservation validée.');
+  }
+
+  refuseAll(): void {
+    const r = this.request()!;
+    if (!confirm(`Annuler la réservation « ${r.name || 'n°' + r.id} » de ${r.requesterName} ?\n\nLes articles sont marqués refusés et redeviennent disponibles pour ces dates. Aucun e-mail n'est envoyé.`)) {
+      return;
+    }
+    this.send({ bulk: 'refuse_all' }, 'Réservation annulée.');
+  }
+
   remove(): void {
     const r = this.request()!;
     if (!confirm(`Supprimer définitivement la demande n°${r.id} de ${r.requesterName} ?\n\nToutes ses lignes disparaissent et les articles réservés redeviennent disponibles. Aucun e-mail n'est envoyé.`)) {
@@ -172,13 +191,15 @@ export class ManageRequest {
     });
   }
 
-  private send(body: unknown): void {
+  private send(body: unknown, success?: string): void {
     this.busy.set(true);
     this.errors.set([]);
     this.api.post<{ changed: number }>(`/gestion/demandes/${this.id()}/decisions`, body).subscribe({
       next: ({ changed }) => {
         this.busy.set(false);
-        if (changed) {
+        if (success) {
+          this.messages.success(success);
+        } else if (changed) {
           this.messages.success(`${changed} article${changed > 1 ? 's' : ''} mis à jour.`);
         } else {
           this.messages.info('Aucune modification.');

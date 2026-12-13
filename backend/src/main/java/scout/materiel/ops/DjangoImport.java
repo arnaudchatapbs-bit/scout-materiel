@@ -75,7 +75,9 @@ public final class DjangoImport {
             List<Object[]> requests = tx.list("SELECT id, requester_id, created_at, updated_at FROM old.loans_request",
                     rs -> new Object[]{rs.getLong(1), rs.getLong(2), iso(rs.getString(3)), iso(rs.getString(4))});
             for (Object[] r : requests) {
-                tx.update("INSERT INTO requests (id, requester_id, created_at, updated_at) VALUES (?, ?, ?, ?)", r);
+                // Demandes reprises sans dates : déjà traitées (validées) dans l'ancienne application
+                tx.update("INSERT INTO requests (id, requester_id, created_at, updated_at, validated_at) VALUES (?, ?, ?, ?, ?)",
+                        r[0], r[1], r[2], r[3], r[2]);
             }
             List<Object[]> lines = tx.list("SELECT id, request_id, item_id, quantity, status, admin_comment, reserved_at, returned_at"
                     + " FROM old.loans_requestline", rs -> new Object[]{rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getInt(4),

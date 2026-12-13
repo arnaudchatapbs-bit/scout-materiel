@@ -27,7 +27,7 @@ const TABS = [
         @for (r of list; track r.id) {
           <app-request-row [request]="r" [showRequester]="true" base="/gestion/demandes" />
         } @empty {
-          <li class="empty">{{ current() === 'a-traiter' ? 'Aucune demande en attente.' : 'Aucune demande.' }}</li>
+          <li class="empty">{{ current() === 'a-traiter' ? 'Aucune demande à traiter.' : 'Aucune demande.' }}</li>
         }
       </ul>
     } @else {

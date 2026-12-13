@@ -17,6 +17,8 @@ public class LoanRequest {
     /** Période AAAA-MM-JJ, incluse (null pour les anciennes demandes). */
     public String startDate;
     public String endDate;
+    /** Validation par l'admin (null : à valider, la demande est dans l'onglet À traiter). */
+    public String validatedAt;
 
     /** Période de la demande, ou null pour une ancienne demande sans dates. */
     public Period period() {
@@ -24,14 +26,14 @@ public class LoanRequest {
     }
     public List<Line> lines = new ArrayList<>();
 
-    /** Statut déduit : en attente > réservée > annulée (tout annulé) > terminée. */
+    /** Statut déduit : en attente > à valider (réservée, pas encore validée) > réservée > annulée (tout annulé) > terminée. */
     public String getStatus() {
         Set<LineStatus> statuses = lines.stream().map(l -> l.status).collect(Collectors.toSet());
         if (statuses.contains(LineStatus.PENDING)) {
             return "en_attente";
         }
         if (statuses.contains(LineStatus.RESERVED)) {
-            return "reservee";
+            return validatedAt == null ? "a_valider" : "reservee";
         }
         if (statuses.equals(Set.of(LineStatus.CANCELLED))) {
             return "annulee";

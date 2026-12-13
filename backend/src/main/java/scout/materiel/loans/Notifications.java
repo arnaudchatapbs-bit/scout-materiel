@@ -90,7 +90,7 @@ public class Notifications {
                 "Nouvelle demande de matériel n°" + request.id + " — " + request.requesterName,
                 "Bonjour,\n\n" + request.requesterName + " (" + request.requesterEmail + ") vient de réserver du matériel, demande"
                         + description(request) + " :\n\n" + linesText(request.lines, true, true)
-                        + "\nLes articles sont réservés pour ces dates. Pour annuler une réservation ou marquer un retour :\n"
+                        + "\nLes articles sont bloqués pour ces dates. Pour valider ou annuler la réservation :\n"
                         + config.siteUrl + "/gestion/demandes/" + request.id
                         + "\n\n— Scout Matériel\n",
                 adminRecipients());
@@ -101,7 +101,7 @@ public class Notifications {
                 "Bonjour " + firstName + ",\n\nVotre demande de matériel" + description(request)
                         + " est enregistrée. Ces articles vous sont réservés :\n\n"
                         + linesText(request.lines, false, false)
-                        + "\nVous pouvez suivre votre demande, ou l'annuler, ici :\n"
+                        + "\nL'administrateur va valider votre demande. Vous pouvez la suivre, ou l'annuler, ici :\n"
                         + config.siteUrl + "/demandes/" + request.id + "\n\n— Scout Matériel\n",
                 request.requesterEmail == null || request.requesterEmail.isEmpty() ? List.of() : List.of(request.requesterEmail));
         return toAdmin && toGuest;
