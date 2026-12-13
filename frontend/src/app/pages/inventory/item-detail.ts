@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, errorMessages } from '../../core/api';
 import { Auth } from '../../core/auth';
-import { FrDatePipe, PeriodPipe, PluralPipe } from '../../core/format';
+import { FrDatePipe, PeriodPipe, PluralPipe, documentIcon, documentUrl } from '../../core/format';
 import { Messages } from '../../core/messages';
 import { CartChange, ItemPage } from '../../core/models';
 import { Availability, Breadcrumb, DraftBanner } from '../../shared/ui';
@@ -43,6 +43,14 @@ import { Availability, Breadcrumb, DraftBanner } from '../../shared/ui';
           </dd>
           @if (it.location) { <dt>Localisation</dt><dd>📍 {{ it.location }}</dd> }
           @if (it.comment) { <dt>Commentaire</dt><dd>{{ it.comment }}</dd> }
+          @if (it.document) {
+            <dt>Document</dt>
+            <dd>
+              <a class="btn secondary small" [href]="documentUrl(it.id)" target="_blank" rel="noopener">
+                {{ documentIcon(it.document.type) }} {{ it.document.type.startsWith('image/') ? 'Voir la photo' : 'Voir le PDF' }}
+              </a>
+            </dd>
+          }
           @if (auth.isAdmin() && it.remark) { <dt>Remarque d'import</dt><dd>{{ it.remark }}</dd> }
         </dl>
 
@@ -103,6 +111,8 @@ export class ItemDetail {
   id = input.required<string>();
 
   page = signal<ItemPage | null>(null);
+  protected readonly documentUrl = documentUrl;
+  protected readonly documentIcon = documentIcon;
   busy = signal(false);
   quantity = 1;
 

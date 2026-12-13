@@ -42,6 +42,16 @@ export class PeriodPipe implements PipeTransform {
   }
 }
 
+/** Adresse du document (photo ou PDF) d'un objet. */
+export function documentUrl(itemId: number): string {
+  return `/api/materiel/${itemId}/document`;
+}
+
+/** 📷 pour une photo, 📄 pour un PDF. */
+export function documentIcon(type: string | undefined): string {
+  return type?.startsWith('image/') ? '📷' : '📄';
+}
+
 export const LINE_STATUS: Record<LineStatus, { label: string; badge: string }> = {
   en_attente: { label: 'En attente', badge: 'badge-info' },
   reservee: { label: 'Réservé', badge: 'badge-ok' },

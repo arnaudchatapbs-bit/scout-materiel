@@ -184,6 +184,8 @@ Invitez ensuite les chefs depuis **Gestion → Comptes → Nouveau compte**.
 
 L'application sauvegarde la base **toute seule chaque nuit** (`BACKUP_TIME`, 3 h 30 par défaut) dans `data/backups/` et garde les 30 dernières. Le **dimanche**, la sauvegarde part aussi par e-mail aux destinataires de Gestion › Réglages (à défaut `ADMIN_EMAILS`) : c'est la copie hors du Pi. Pas de cron à configurer.
 
+Les **photos et PDF des objets** ne sont pas dans la base, donc pas dans ces sauvegardes : ils sont dans `data/documents/` (`DOCUMENTS_DIR`). Pour les garder, copiez ce dossier à part de temps en temps (par exemple `scp -r pi@monpi.local:scout-materiel-java/data/documents .`). Après une restauration, un objet dont le fichier manque n'affiche simplement plus de bouton de document… jusqu'à ce qu'on en renvoie un.
+
 Sauvegarde immédiate : `./scripts/scout-materiel.sh sauvegarder` (ajoutez `--email` pour l'envoyer).
 
 ### Restaurer une sauvegarde

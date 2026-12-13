@@ -44,6 +44,8 @@ export interface Item {
   remark?: string;
   isConsumable: boolean;
   active: boolean;
+  /** Photo ou PDF de l'objet (absent s'il n'y en a pas). */
+  document?: ItemDocument;
   reservable: boolean;
   reserved: number;
   available: number;
@@ -51,6 +53,12 @@ export interface Item {
   pending?: number;
   inCart: number;
   addable: number;
+}
+
+export interface ItemDocument {
+  name: string;
+  /** image/jpeg, image/png, image/webp ou application/pdf. */
+  type: string;
 }
 
 export interface ItemGroup {

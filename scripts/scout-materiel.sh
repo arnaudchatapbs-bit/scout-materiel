@@ -16,6 +16,7 @@ if [ -z "$JVM_MAX_MEMORY" ] && [ -f .env ]; then
 fi
 export DATABASE_PATH="${DATABASE_PATH:-$DIR/data/db.sqlite3}"
 export BACKUP_DIR="${BACKUP_DIR:-$DIR/data/backups}"
+export DOCUMENTS_DIR="${DOCUMENTS_DIR:-$DIR/data/documents}"
 
 JAVA="$DIR/jdk/bin/java"
 if [ ! -x "$JAVA" ]; then

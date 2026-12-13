@@ -23,6 +23,11 @@ public final class Fixtures {
         // Tests rapides : très peu d'itérations
         env.put("PASSWORD_ITERATIONS", "1000");
         env.put("SITE_URL", "http://test.local");
+        try {
+            env.put("DOCUMENTS_DIR", java.nio.file.Files.createTempDirectory("documents-").toString());
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
         env.putAll(extra);
         services = new Services(Config.of(env), Database.inMemory());
     }

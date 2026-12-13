@@ -252,4 +252,75 @@ class DataRoutesTest {
         assertEquals(404, send("DELETE", "/api/gestion/demandes/" + id, admin).statusCode());
         assertFalse(f.services.loans.findRequest(id).isPresent());
     }
+
+    // Photos et PDF des objets ---------------------------------------------------------------
+
+    static final byte[] PDF = "%PDF-1.4\nmarqueur-du-document-pdf\n%%EOF".getBytes(StandardCharsets.UTF_8);
+
+    long documentFiles() throws Exception {
+        try (var files = Files.list(Path.of(f.services.config.documentsDir))) {
+            return files.filter(p -> p.getFileName().toString().startsWith("objet-")).count();
+        }
+    }
+
+    @Test
+    void adminAttachesAPdfThatGuestsCanOpen() throws Exception {
+        String admin = login("chef");
+        String visitor = login("invite");
+        HttpResponse<String> uploaded = upload("/api/gestion/materiel/" + tent + "/document", admin, "Notice tente.pdf", PDF);
+        assertEquals(200, uploaded.statusCode(), uploaded.body());
+        assertTrue(uploaded.body().contains("\"document\":{\"name\":\"Notice tente.pdf\",\"type\":\"application/pdf\"}"), uploaded.body());
+
+        // L'invité voit qu'il y a un document, et peut l'ouvrir
+        assertTrue(new String(get("/api/materiel/" + tent, visitor).body(), StandardCharsets.UTF_8).contains("\"document\""));
+        HttpResponse<byte[]> document = get("/api/materiel/" + tent + "/document", visitor);
+        assertEquals(200, document.statusCode());
+        assertEquals("application/pdf", document.headers().firstValue("Content-Type").orElse("").replaceAll(";.*", ""));
+        assertTrue(document.headers().firstValue("Content-Disposition").orElse("").startsWith("inline;"));
+        assertEquals(new String(PDF, StandardCharsets.UTF_8), new String(document.body(), StandardCharsets.UTF_8));
+        assertEquals(404, get("/api/materiel/" + stove + "/document", visitor).statusCode(), "pas de document");
+
+        // Le fichier n'est pas dans la base, donc pas dans la sauvegarde
+        HttpResponse<byte[]> backup = get("/api/gestion/sauvegarde", admin);
+        String database = new String(new java.util.zip.GZIPInputStream(new ByteArrayInputStream(backup.body())).readAllBytes(),
+                StandardCharsets.ISO_8859_1);
+        assertTrue(database.contains("Notice tente.pdf"), "le nom reste en base");
+        assertFalse(database.contains("marqueur-du-document-pdf"), "pas le contenu");
+    }
+
+    @Test
+    void onlyAdminsUploadAndOnlyPhotosOrPdf() throws Exception {
+        String admin = login("chef");
+        assertEquals(403, upload("/api/gestion/materiel/" + tent + "/document", login("invite"), "a.pdf", PDF).statusCode());
+        HttpResponse<String> text = upload("/api/gestion/materiel/" + tent + "/document", admin, "page.html",
+                "<html><script>alert(1)</script>".getBytes(StandardCharsets.UTF_8));
+        assertEquals(400, text.statusCode());
+        assertTrue(text.body().contains("Seuls les photos"), text.body());
+        byte[] png = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n', 0, 0};
+        assertEquals(200, upload("/api/gestion/materiel/" + tent + "/document", admin, "photo.png", png).statusCode());
+        assertEquals("image/png", get("/api/materiel/" + tent + "/document", admin).headers()
+                .firstValue("Content-Type").orElse("").replaceAll(";.*", ""));
+        assertEquals(0, Files.list(Path.of(f.services.config.documentsDir)).filter(p -> p.toString().endsWith(".tmp")).count(),
+                "pas de fichier temporaire oublié");
+    }
+
+    @Test
+    void replacingRemovingAndDeletingCleanUpTheFiles() throws Exception {
+        String admin = login("chef");
+        upload("/api/gestion/materiel/" + tent + "/document", admin, "v1.pdf", PDF);
+        upload("/api/gestion/materiel/" + tent + "/document", admin, "v2.pdf", PDF);
+        assertEquals(1, documentFiles(), "l'ancien fichier est supprimé");
+
+        assertEquals(200, send("DELETE", "/api/gestion/materiel/" + tent + "/document", admin).statusCode());
+        assertEquals(0, documentFiles());
+        assertEquals(404, get("/api/materiel/" + tent + "/document", admin).statusCode());
+
+        upload("/api/gestion/materiel/" + stove + "/document", admin, "rechaud.pdf", PDF);
+        assertEquals(204, send("DELETE", "/api/gestion/materiel/" + stove, admin).statusCode());
+        assertEquals(0, documentFiles(), "supprimé avec l'objet");
+
+        upload("/api/gestion/materiel/" + tent + "/document", admin, "v3.pdf", PDF);
+        f.services.inventory.clearAll();
+        assertEquals(0, documentFiles(), "supprimé en vidant le matériel");
+    }
 }

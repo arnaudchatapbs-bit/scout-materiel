@@ -21,9 +21,11 @@ import scout.materiel.loans.Period;
 /** Consultation de l'inventaire (tous) et gestion du matériel et des catégories (admin). */
 public class InventoryService {
     private final Database db;
+    private final Documents documents;
 
-    public InventoryService(Database db) {
+    public InventoryService(Database db, Documents documents) {
         this.db = db;
+        this.documents = documents;
     }
 
     public long activeItemCount() {
@@ -277,15 +279,17 @@ public class InventoryService {
 
     /** Supprime un objet jamais demandé ; sinon il faut le désactiver (l'historique des demandes en dépend). */
     public void deleteItem(long id) {
-        db.tx(tx -> {
+        String file = db.tx(tx -> {
             if (tx.count("SELECT COUNT(*) FROM request_lines WHERE item_id = ?", id) > 0) {
                 throw ApiError.invalid("Cet objet figure dans des demandes : désactivez-le plutôt que de le supprimer.");
             }
+            String document = tx.one("SELECT COALESCE(document_file, '') FROM items WHERE id = ?", rs -> rs.getString(1), id).orElse(null);
             if (tx.update("DELETE FROM items WHERE id = ?", id) == 0) {
                 throw ApiError.notFound("Objet introuvable.");
             }
-            return null;
+            return document;
         });
+        documents.deleteFile(file);
     }
 
     /** Ce que « Vider le matériel » a supprimé. */
@@ -300,7 +304,7 @@ public class InventoryService {
      * paniers pointent vers les objets : ils sont supprimés aussi. Les comptes sont conservés.
      */
     public ClearReport clearAll() {
-        return db.tx(tx -> {
+        ClearReport cleared = db.tx(tx -> {
             ClearReport report = new ClearReport();
             report.items = tx.count("SELECT COUNT(*) FROM items");
             report.categories = tx.count("SELECT COUNT(*) FROM categories");
@@ -312,6 +316,9 @@ public class InventoryService {
             tx.update("DELETE FROM categories");
             return report;
         });
+        // Photos et PDF des objets supprimés
+        documents.deleteAll();
+        return cleared;
     }
 
     // Catégories (admin) ---------------------------------------------------------------------

@@ -66,7 +66,7 @@ Un objet entièrement réservé par d'autres n'apparaît pas : il reviendra dès
 
 ### Étape 3 — La fiche d'un objet
 
-Cliquez sur un objet pour ouvrir sa fiche : référence, quantité disponible, emplacement et commentaire. Indiquez la quantité voulue puis **Ajouter au panier**. Si l'objet est déjà dans votre panier, la fiche le rappelle.
+Cliquez sur un objet pour ouvrir sa fiche : quantité disponible, emplacement et commentaire. Si l'administrateur a joint une photo ou un PDF (notice, dimensions…), un petit bouton 📷 ou 📄 apparaît au bout de la ligne de l'objet et sur sa fiche : il l'ouvre dans un nouvel onglet. Indiquez la quantité voulue puis **Ajouter au panier**. Si l'objet est déjà dans votre panier, la fiche le rappelle.
 
 ![Fiche d'un objet avec choix de la quantité](captures/08-fiche-objet.png)
 
@@ -147,6 +147,8 @@ Sur la fiche d'un objet, l'administrateur voit en plus la quantité totale, le n
 ### Gérer le matériel
 
 **Gestion › Matériel** liste tous les objets, y compris les inactifs. Filtrez par état (Actifs, Inactifs, Tous) et par famille, ou cherchez par nom, référence ou lieu. **+ Nouvel objet** ouvre un formulaire vide ; **✎** ouvre la fiche d'édition.
+
+Sous le formulaire d'un objet existant, le cadre **Photo ou PDF** permet de joindre un document (JPEG, PNG, WebP ou PDF, 8 Mo au plus), de le remplacer ou de le retirer. Les fichiers sont rangés sur le Pi dans `data/documents/`, **pas dans la base** : les sauvegardes de la base ne les contiennent pas.
 
 ![Liste du matériel en gestion](captures/31-gestion-materiel.png)
 

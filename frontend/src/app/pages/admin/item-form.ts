@@ -1,9 +1,9 @@
 import { Component, OnInit, computed, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin, of } from 'rxjs';
+import { Observable, forkJoin, of } from 'rxjs';
 import { Api, errorMessages } from '../../core/api';
-import { PluralPipe } from '../../core/format';
+import { PluralPipe, documentIcon, documentUrl } from '../../core/format';
 import { Messages } from '../../core/messages';
 import { CategoryRow, Item } from '../../core/models';
 import { Availability, Errors } from '../../shared/ui';
@@ -101,6 +101,30 @@ interface Form {
           }
         </div>
       </form>
+
+      @if (item(); as it) {
+        <div class="panel" style="margin-top: 16px">
+          <h2>Photo ou PDF</h2>
+          @if (it.document) {
+            <p style="margin: 0 0 12px">
+              <a [href]="documentUrl(it.id)" target="_blank" rel="noopener">{{ documentIcon(it.document.type) }} {{ it.document.name }}</a>
+            </p>
+          } @else {
+            <p class="muted" style="margin: 0 0 12px">Aucun document. Les invités verront un petit bouton sur la ligne de l'objet s'il y en a un.</p>
+          }
+          <label class="field">
+            <span>{{ it.document ? 'Remplacer par' : 'Ajouter' }} une photo (JPEG, PNG, WebP) ou un PDF</span>
+            <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" (change)="pick($event)">
+            <small class="help">8 Mo au plus. Le fichier est rangé sur le serveur, hors des sauvegardes de la base.</small>
+          </label>
+          <div class="panel-actions">
+            <button class="btn" type="button" (click)="upload()" [disabled]="!documentFile() || busy()">Envoyer</button>
+            @if (it.document) {
+              <button class="btn danger" type="button" (click)="removeDocument()" [disabled]="busy()">Retirer le document</button>
+            }
+          </div>
+        </div>
+      }
     } @else {
       <p class="loading">Chargement…</p>
     }
@@ -120,6 +144,9 @@ export class ItemForm implements OnInit {
   loaded = signal(false);
   errors = signal<string[]>([]);
   busy = signal(false);
+  documentFile = signal<File | null>(null);
+  protected readonly documentUrl = documentUrl;
+  protected readonly documentIcon = documentIcon;
   form: Form = {
     name: '', categoryId: null, reference: '', quantity: 1, location: '', comment: '', remark: '',
     isConsumable: false, active: true,
@@ -166,6 +193,44 @@ export class ItemForm implements OnInit {
       next: (item) => {
         this.messages.success(`« ${item.name} » enregistré.`);
         this.router.navigate(['/gestion/materiel'], { queryParams: { cat: null } });
+      },
+      error: (e) => {
+        this.busy.set(false);
+        this.errors.set(errorMessages(e));
+      },
+    });
+  }
+
+  pick(event: Event): void {
+    this.documentFile.set((event.target as HTMLInputElement).files?.[0] ?? null);
+  }
+
+  upload(): void {
+    const file = this.documentFile();
+    if (!file) {
+      return;
+    }
+    const data = new FormData();
+    data.append('fichier', file);
+    this.documentRequest(this.api.post<Item>(`/gestion/materiel/${this.id()}/document`, data), 'Document enregistré.');
+  }
+
+  removeDocument(): void {
+    if (!confirm('Retirer le document de cet objet ?')) {
+      return;
+    }
+    this.documentRequest(this.api.delete<Item>(`/gestion/materiel/${this.id()}/document`), 'Document retiré.');
+  }
+
+  private documentRequest(request: Observable<Item>, success: string): void {
+    this.busy.set(true);
+    this.errors.set([]);
+    request.subscribe({
+      next: (item) => {
+        this.busy.set(false);
+        this.documentFile.set(null);
+        this.item.set(item);
+        this.messages.success(success);
       },
       error: (e) => {
         this.busy.set(false);

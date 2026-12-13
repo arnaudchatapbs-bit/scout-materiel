@@ -21,6 +21,8 @@ public final class Config {
     public final String secretKey;
     public final String databasePath;
     public final String backupDir;
+    /** Photos et PDF des objets : à côté de la base, mais hors des sauvegardes. */
+    public final String documentsDir;
     public final String host;
     public final int port;
     /** Adresse publique, pour les liens dans les e-mails (ex. https://scouts-xxx.duckdns.org). */
@@ -45,6 +47,7 @@ public final class Config {
         secretKey = secretKey(env, debug);
         databasePath = env.getOrDefault("DATABASE_PATH", "data/db.sqlite3");
         backupDir = env.getOrDefault("BACKUP_DIR", "data/backups");
+        documentsDir = env.getOrDefault("DOCUMENTS_DIR", "data/documents");
         host = env.getOrDefault("HOST", "127.0.0.1");
         port = Integer.parseInt(env.getOrDefault("PORT", "8000"));
         https = bool(env, "HTTPS", false);

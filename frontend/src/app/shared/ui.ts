@@ -1,7 +1,7 @@
 import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { Auth } from '../core/auth';
-import { LINE_STATUS, PeriodPipe, PluralPipe, REQUEST_STATUS } from '../core/format';
+import { LINE_STATUS, PeriodPipe, PluralPipe, REQUEST_STATUS, documentIcon, documentUrl } from '../core/format';
 import { CategoryRef, Item, LineStatus, RequestStatus } from '../core/models';
 
 /**
@@ -82,6 +82,10 @@ export class Availability {
         <app-availability [item]="it" [admin]="admin()" />
         @if (it.inCart && showInCart()) { <span class="in-cart">🛒 {{ it.inCart }} au panier</span> }
       </span>
+      @if (it.document) {
+        <a class="round ghost" [href]="docUrl()" target="_blank" rel="noopener"
+           [attr.aria-label]="'Voir le document de ' + it.name" [title]="it.document.name">{{ docIcon() }}</a>
+      }
       <ng-content />
     </li>
   `,
@@ -95,6 +99,8 @@ export class ItemRow {
   /** Lien de la ligne (fiche publique par défaut, formulaire en gestion). */
   href = input<string | null>(null);
   link = computed(() => this.href() ?? `/materiel/${this.item().id}`);
+  docUrl = computed(() => documentUrl(this.item().id));
+  docIcon = computed(() => documentIcon(this.item().document?.type));
 }
 
 @Component({

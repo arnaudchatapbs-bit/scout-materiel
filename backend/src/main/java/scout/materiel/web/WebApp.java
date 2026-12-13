@@ -8,6 +8,7 @@ import io.javalin.http.HandlerType;
 import io.javalin.http.UploadedFile;
 import io.javalin.http.staticfiles.Location;
 import io.javalin.json.JavalinJackson;
+import scout.materiel.inventory.Documents;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -215,6 +216,18 @@ public final class WebApp {
             User user = user(ctx);
             ctx.json(services.inventory.itemPage(user, pathId(ctx), cart(user)));
         });
+        // Photo ou PDF : seulement si l'utilisateur peut voir l'objet (404 sinon, comme la fiche)
+        app.get("/api/materiel/{id}/document", ctx -> {
+            long id = pathId(ctx);
+            services.inventory.itemPage(user(ctx), id, Map.of());
+            Documents.Stored document = services.documents.find(id)
+                    .orElseThrow(() -> ApiError.notFound("Cet objet n'a pas de document."));
+            ctx.contentType(document.type);
+            ctx.header("Content-Disposition", "inline; " + filenameParams(document.name));
+            ctx.header("X-Content-Type-Options", "nosniff");
+            ctx.header("Cache-Control", "private, max-age=3600");
+            ctx.result(Files.newInputStream(document.file));
+        });
     }
 
     private Map<Long, Integer> cart(User user) {
@@ -302,6 +315,22 @@ public final class WebApp {
                 services.inventory.saveItem(null, ctx.bodyAsClass(InventoryService.ItemForm.class))));
         app.put("/api/gestion/materiel/{id}", ctx -> ctx.json(
                 services.inventory.saveItem(pathId(ctx), ctx.bodyAsClass(InventoryService.ItemForm.class))));
+        app.post("/api/gestion/materiel/{id}/document", ctx -> {
+            UploadedFile file = ctx.uploadedFile("fichier");
+            if (file == null) {
+                throw ApiError.invalid("Choisissez une photo ou un PDF.");
+            }
+            long id = pathId(ctx);
+            try (InputStream in = file.content()) {
+                services.documents.attach(id, file.filename(), in);
+            }
+            ctx.json(services.inventory.adminItem(id));
+        });
+        app.delete("/api/gestion/materiel/{id}/document", ctx -> {
+            long id = pathId(ctx);
+            services.documents.detach(id);
+            ctx.json(services.inventory.adminItem(id));
+        });
         app.delete("/api/gestion/materiel/{id}", ctx -> {
             services.inventory.deleteItem(pathId(ctx));
             ctx.status(204);
@@ -402,6 +431,14 @@ public final class WebApp {
             ctx.json(Map.of("items", report.items, "categories", report.categories, "requests", report.requests,
                     "safety", safety.getFileName().toString()));
         });
+    }
+
+    /** filename (ASCII) et filename* (UTF-8) pour Content-Disposition. */
+    static String filenameParams(String name) {
+        String ascii = java.text.Normalizer.normalize(name, java.text.Normalizer.Form.NFD)
+                .replaceAll("[^\\x20-\\x7E]", "").replace("\"", "").replace("\\", "");
+        String encoded = java.net.URLEncoder.encode(name, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
+        return "filename=\"" + (ascii.isBlank() ? "document" : ascii) + "\"; filename*=UTF-8''" + encoded;
     }
 
     private static void attachment(Context ctx, String filename) {

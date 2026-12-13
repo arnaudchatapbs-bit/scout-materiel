@@ -43,6 +43,7 @@ La partie admin (Gestion) doit ressembler à la sélection du matériel. Toujour
 - `LoanService` : `submitCart` revérifie la disponibilité sur les dates ; `applyDecisions` est tout-ou-rien (disponibilité sur les dates de la demande) ; `cancelRequest` annule les lignes en attente ou réservées de l'invité.
 - E-mails après enregistrement, jamais bloquants (`Mailer.send` renvoie false) : nouvelle demande → admin + confirmation invité ; annulation → admin ; **aucun mail pour les décisions de l'admin**.
 - Panier stocké en base (`cart_items`), pas en session.
+- Photo ou PDF d'un objet (`inventory/Documents`) : fichier dans `DOCUMENTS_DIR` (`data/documents`), **jamais en base** (sauvegardes légères) ; la base ne garde que `document_file/name/type`. Type déduit des premiers octets (JPEG, PNG, WebP, PDF), 8 Mo au plus. Envoi/retrait admin (`/api/gestion/materiel/{id}/document`), lecture par quiconque voit l'objet (`/api/materiel/{id}/document`).
 - Import Excel idempotent (`inventory/NomenclatureImporter`), mêmes règles que la version Django (lignes « X »/« Emplacement libre » ignorées, doublons sans référence fusionnés, « Alimentation » et « Consommables » consommables).
 
 ## Conventions
