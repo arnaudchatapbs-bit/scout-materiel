@@ -1,20 +1,20 @@
 import { Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { FrDatePipe, PluralPipe } from '../core/format';
+import { FrDatePipe, PeriodPipe, PluralPipe } from '../core/format';
 import { LoanRequest } from '../core/models';
 import { RequestStatusBadge } from './ui';
 
 /** Ligne de demande dans une liste (« Mes demandes » et gestion : même rendu). */
 @Component({
   selector: 'app-request-row',
-  imports: [RouterLink, RequestStatusBadge, FrDatePipe, PluralPipe],
+  imports: [RouterLink, RequestStatusBadge, FrDatePipe, PeriodPipe, PluralPipe],
   template: `
     @let r = request();
     <li class="row">
       <a class="row-main" [routerLink]="link()">
-        <span class="row-title">Demande n°{{ r.id }}@if (showRequester()) { · {{ r.requesterName }} }</span>
+        <span class="row-title">@if (r.name) { {{ r.name }} } @else { Demande n°{{ r.id }} }@if (showRequester()) { · {{ r.requesterName }} }</span>
         <span class="row-meta">
-          <span>{{ r.createdAt | frDate: true }}</span>
+          @if (r.startDate) { <span>📅 {{ r.startDate | period: r.endDate }}</span> } @else { <span>{{ r.createdAt | frDate: true }}</span> }
           <span>{{ r.lines.length | plural: 'article' }}</span>
           @if (pending()) { <span>{{ pending() }} en attente</span> }
         </span>

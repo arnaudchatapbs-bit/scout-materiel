@@ -2,9 +2,12 @@ package scout.materiel.loans;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,12 +18,14 @@ import scout.materiel.common.ApiError;
 import scout.materiel.inventory.InventoryService;
 import scout.materiel.inventory.Item;
 
+/** Demandes datées : réservation à l'envoi, disponibilité par période, décisions de l'admin. */
 class LoanServiceTest {
     Fixtures f;
     LoanService loans;
     InventoryService inventory;
     User admin;
     User guest;
+    User other;
     long cuisine;
     long economes;
 
@@ -31,116 +36,202 @@ class LoanServiceTest {
         inventory = f.services.inventory;
         admin = f.admin();
         guest = f.guest();
+        other = f.user("autre", false);
         cuisine = f.category("Cuisine", null, false);
         economes = f.item("Économes", cuisine, 5);
     }
 
-    /** Demande de l'invité pour qty économes, puis l'admin en réserve reserve. */
-    long requestAndReserve(int qty, int reserve) {
-        loans.addToCart(guest, economes, qty);
-        long id = loans.submitCart(guest);
-        long line = loans.findRequest(id).orElseThrow().lines.get(0).id;
-        loans.applyDecisions(id, null, List.of(new LoanService.Decision(line, LoanService.RESERVE, reserve, null)));
-        return id;
+    static String day(int fromToday) {
+        return LocalDate.now().plusDays(fromToday).toString();
+    }
+
+    /** Demande en préparation de user, du jour J+from au jour J+to. */
+    void draft(User user, int from, int to) {
+        LoanService.Draft form = new LoanService.Draft();
+        form.name = "Camp " + user.username;
+        form.startDate = day(from);
+        form.endDate = day(to);
+        loans.saveDraft(user, form);
+    }
+
+    /** user réserve qty économes du jour J+from au jour J+to. */
+    long reserve(User user, int qty, int from, int to) {
+        return reserve(user, economes, qty, from, to);
+    }
+
+    long reserve(User user, long item, int qty, int from, int to) {
+        draft(user, from, to);
+        loans.addToCart(user, item, qty);
+        return loans.submitCart(user);
     }
 
     Item seenBy(User user, long itemId) {
         return inventory.itemPage(user, itemId, Map.of()).item;
     }
 
-    @Test
-    void pendingLinesDoNotBlockAnything() {
-        loans.addToCart(guest, economes, 2);
-        loans.submitCart(guest);
-        Item item = seenBy(admin, economes);
-        assertEquals(5, item.available);
-        assertEquals(2, item.pending);
-        assertEquals(null, seenBy(guest, economes).pending, "les invités ne voient pas les demandes en attente");
-    }
+    // Demande en préparation ------------------------------------------------------------------
 
     @Test
-    void partialReservationLeavesTheRestVisible() {
-        requestAndReserve(2, 2);
-        assertEquals(3, seenBy(guest, economes).available);
-    }
-
-    @Test
-    void reserveFewerThanRequested() {
-        long id = requestAndReserve(4, 1);
-        LoanRequest.Line line = loans.findRequest(id).orElseThrow().lines.get(0);
-        assertEquals(1, line.quantity);
-        assertEquals(LineStatus.RESERVED, line.status);
-        assertEquals(4, seenBy(guest, economes).available);
-    }
-
-    @Test
-    void fullyReservedItemIsInvisibleToGuestsUntilReturned() {
-        long id = requestAndReserve(5, 5);
-        ApiError error = assertThrows(ApiError.class, () -> seenBy(guest, economes));
-        assertEquals(404, error.status);
-        assertTrue(inventory.listPage(guest, cuisine, null, Map.of()).groups.isEmpty());
-        assertTrue(inventory.listPage(guest, null, null, Map.of()).families.isEmpty(), "famille vide masquée");
-        assertEquals(0, seenBy(admin, economes).available, "l'admin voit toujours l'objet");
-
-        loans.applyDecisions(id, LoanService.RETURN_ALL, null);
+    void cartNeedsARequestWithNameAndDatesFirst() {
+        ApiError error = assertThrows(ApiError.class, () -> loans.addToCart(guest, economes, 1));
+        assertTrue(error.messages.get(0).contains("Créez d'abord votre demande"));
+        assertEquals(0, loans.cartCount(guest.id));
+        // Sans demande, l'invité voit tout le matériel
         assertEquals(5, seenBy(guest, economes).available);
+
+        draft(guest, 3, 5);
+        assertEquals(1, loans.addToCart(guest, economes, 1).cartCount);
+        LoanService.Draft draft = loans.cart(guest).draft;
+        assertEquals("Camp invite", draft.name);
+        assertEquals(day(3), draft.startDate);
     }
 
     @Test
-    void cannotAddMoreThanAvailable() {
-        requestAndReserve(3, 3);
-        LoanService.CartChange change = loans.addToCart(guest, economes, 10);
+    void draftIsValidated() {
+        LoanService.Draft form = new LoanService.Draft();
+        form.startDate = day(-1);
+        form.endDate = day(-3);
+        ApiError error = assertThrows(ApiError.class, () -> loans.saveDraft(guest, form));
+        assertEquals(List.of(
+                "Donnez un nom à votre demande (par exemple « Camp d'été louveteaux »).",
+                "La date de début ne peut pas être passée.",
+                "La date de fin doit être après la date de début."), error.messages);
+        form.name = "WE";
+        form.startDate = "";
+        form.endDate = "pas une date";
+        assertEquals(List.of("Indiquez la date de début.", "Indiquez la date de fin."),
+                assertThrows(ApiError.class, () -> loans.saveDraft(guest, form)).messages);
+        assertTrue(loans.draft(guest.id).isEmpty());
+    }
+
+    @Test
+    void abandoningTheRequestEmptiesTheCart() {
+        draft(guest, 1, 2);
+        loans.addToCart(guest, economes, 2);
+        loans.abandonDraft(guest);
+        assertEquals(0, loans.cartCount(guest.id));
+        assertTrue(loans.draft(guest.id).isEmpty());
+    }
+
+    // Envoi : réservation immédiate pour les dates -----------------------------------------------
+
+    @Test
+    void submittingReservesTheItemsForTheRequestDates() {
+        long id = reserve(guest, 2, 10, 15);
+        LoanRequest request = loans.findRequest(id).orElseThrow();
+        assertEquals("Camp invite", request.name);
+        assertEquals(day(10), request.startDate);
+        assertEquals(day(15), request.endDate);
+        assertEquals("reservee", request.getStatus());
+        assertEquals(LineStatus.RESERVED, request.lines.get(0).status);
+        assertEquals(0, loans.cartCount(guest.id), "panier vidé");
+        assertTrue(loans.draft(guest.id).isEmpty(), "il faut créer une nouvelle demande pour la suite");
+    }
+
+    @Test
+    void reservationsOnlyBlockOverlappingDates() {
+        reserve(guest, 5, 10, 15);
+        // Chevauche (même un seul jour) : invisible pour un autre invité
+        draft(other, 15, 20);
+        assertEquals(404, assertThrows(ApiError.class, () -> seenBy(other, economes)).status);
+        assertTrue(inventory.listPage(other, cuisine, null, Map.of()).groups.isEmpty());
+        assertTrue(inventory.listPage(other, null, null, Map.of()).families.isEmpty(), "famille vide masquée");
+        assertThrows(ApiError.class, () -> loans.addToCart(other, economes, 1));
+        // Juste après : tout est libre
+        draft(other, 16, 20);
+        assertEquals(5, seenBy(other, economes).available);
+        // Juste avant aussi
+        draft(other, 1, 9);
+        assertEquals(5, seenBy(other, economes).available);
+    }
+
+    @Test
+    void partialReservationLeavesTheRestForTheSameDates() {
+        reserve(guest, 2, 10, 15);
+        draft(other, 12, 12);
+        assertEquals(3, seenBy(other, economes).available);
+        LoanService.CartChange change = loans.addToCart(other, economes, 10);
         assertTrue(change.limited);
-        assertEquals(2, loans.cart(guest).items.get(0).inCart);
+        assertEquals(3, loans.cart(other).items.get(0).inCart);
     }
 
     @Test
     void availabilityIsCheckedAgainAtSubmit() {
-        User other = f.user("autre", false);
+        draft(guest, 10, 12);
         loans.addToCart(guest, economes, 4);
-        requestAndReserveFor(other, 3);
+        reserve(other, 3, 11, 11);
         ApiError error = assertThrows(ApiError.class, () -> loans.submitCart(guest));
-        assertEquals(List.of("Économes : il n'en reste que 2 disponibles."), error.messages);
+        assertEquals(List.of("Économes : il n'en reste que 2 disponibles à ces dates."), error.messages);
         assertEquals(1, loans.cartCount(guest.id), "le panier est conservé");
     }
 
-    void requestAndReserveFor(User user, int qty) {
-        loans.addToCart(user, economes, qty);
-        long id = loans.submitCart(user);
-        loans.applyDecisions(id, LoanService.RESERVE_ALL, null);
+    @Test
+    void changingTheDatesTrimsTheCart() {
+        reserve(other, 4, 10, 10);
+        draft(guest, 20, 21);
+        loans.addToCart(guest, economes, 5);
+        draft(guest, 9, 11);
+        LoanService.CartView cart = loans.cart(guest);
+        assertTrue(cart.removed);
+        assertEquals(1, cart.items.get(0).inCart);
+    }
+
+    @Test
+    void oldRequestsWithoutDatesNoLongerBlock() {
+        String now = Instant.now().toString();
+        f.services.db.tx(tx -> {
+            long id = tx.insert("INSERT INTO requests (requester_id, created_at, updated_at) VALUES (?, ?, ?)", other.id, now, now);
+            return tx.insert("INSERT INTO request_lines (request_id, item_id, quantity, status) VALUES (?, ?, 5, 'reservee')", id, economes);
+        });
+        draft(guest, 1, 1);
+        assertEquals(5, seenBy(guest, economes).available);
+        assertEquals(5, seenBy(admin, economes).available);
+    }
+
+    @Test
+    void adminSeesWhatIsOutToday() {
+        reserve(guest, 2, 0, 3);
+        reserve(other, 1, 5, 6);
+        Item item = seenBy(admin, economes);
+        assertEquals(2, item.reserved);
+        assertEquals(3, item.available);
+        assertEquals(2, inventory.itemPage(admin, economes, Map.of()).reservedLines.size(), "réservations en cours et à venir");
+        assertNull(seenBy(guest, economes).pending, "les invités ne voient pas les demandes en attente");
     }
 
     @Test
     void consumablesAreVisibleButNotReservable() {
         long food = f.category("Alimentation", null, true);
         long sugar = f.item("Sucre", f.category("Épicerie", food, false), 10);
+        draft(guest, 1, 2);
         Item item = seenBy(guest, sugar);
         assertFalse(item.reservable);
         assertEquals(0, item.addable);
         assertThrows(ApiError.class, () -> loans.addToCart(guest, sugar, 1));
     }
 
-    @Test
-    void decisionsAreAllOrNothing() {
-        long tents = f.item("Tente", cuisine, 1);
-        loans.addToCart(guest, economes, 2);
-        loans.addToCart(guest, tents, 1);
-        long id = loans.submitCart(guest);
-        // Quelqu'un d'autre a eu la tente entre-temps
-        User other = f.user("autre", false);
-        loans.addToCart(other, tents, 1);
-        long otherId = loans.submitCart(other);
-        loans.applyDecisions(otherId, LoanService.RESERVE_ALL, null);
+    // Décisions de l'admin ------------------------------------------------------------------
 
+    @Test
+    void unreservedLineCanOnlyBeReservedAgainIfStillFreeOnItsDates() {
+        long tent = f.item("Tente", cuisine, 1);
+        long id = reserve(guest, tent, 1, 10, 15);
+        long line = loans.findRequest(id).orElseThrow().lines.get(0).id;
+        loans.applyDecisions(id, null, List.of(new LoanService.Decision(line, LoanService.UNRESERVE, null, "plus tard")));
+        LoanRequest.Line updated = loans.findRequest(id).orElseThrow().lines.get(0);
+        assertEquals(LineStatus.PENDING, updated.status);
+        assertEquals("plus tard", updated.adminComment);
+
+        // Entre-temps, la tente part pour des dates qui chevauchent
+        reserve(other, tent, 1, 14, 16);
         ApiError error = assertThrows(ApiError.class, () -> loans.applyDecisions(id, LoanService.RESERVE_ALL, null));
         assertEquals(List.of("Tente : seulement 0 disponible."), error.messages);
-        assertTrue(loans.findRequest(id).orElseThrow().lines.stream().allMatch(l -> l.status == LineStatus.PENDING),
-                "les économes ne sont pas réservés non plus");
+        assertEquals(LineStatus.PENDING, loans.findRequest(id).orElseThrow().lines.get(0).status, "tout-ou-rien");
     }
 
     @Test
     void actionMustMatchCurrentStatus() {
-        long id = requestAndReserve(1, 1);
+        long id = reserve(guest, 1, 1, 1);
         long line = loans.findRequest(id).orElseThrow().lines.get(0).id;
         ApiError error = assertThrows(ApiError.class, () -> loans.applyDecisions(id, null,
                 List.of(new LoanService.Decision(line, LoanService.REFUSE, null, null))));
@@ -148,47 +239,34 @@ class LoanServiceTest {
     }
 
     @Test
-    void unreserveGoesBackToPending() {
-        long id = requestAndReserve(2, 2);
-        long line = loans.findRequest(id).orElseThrow().lines.get(0).id;
-        loans.applyDecisions(id, null, List.of(new LoanService.Decision(line, LoanService.UNRESERVE, null, "plus tard")));
-        LoanRequest.Line updated = loans.findRequest(id).orElseThrow().lines.get(0);
-        assertEquals(LineStatus.PENDING, updated.status);
-        assertEquals("plus tard", updated.adminComment);
-        assertEquals(5, seenBy(guest, economes).available);
-    }
-
-    @Test
-    void requestStatusIsDerivedFromLines() {
-        long tents = f.item("Tente", cuisine, 1);
-        loans.addToCart(guest, economes, 1);
-        loans.addToCart(guest, tents, 1);
-        long id = loans.submitCart(guest);
-        assertEquals("en_attente", loans.findRequest(id).orElseThrow().getStatus());
-        loans.applyDecisions(id, LoanService.RESERVE_ALL, null);
-        assertEquals("reservee", loans.findRequest(id).orElseThrow().getStatus());
+    void returnedItemsAreFreeAgain() {
+        long id = reserve(guest, 5, 10, 15);
         loans.applyDecisions(id, LoanService.RETURN_ALL, null);
         assertEquals("terminee", loans.findRequest(id).orElseThrow().getStatus());
+        draft(other, 10, 15);
+        assertEquals(5, seenBy(other, economes).available);
     }
 
-    @Test
-    void guestCancelsOnlyPendingLinesOfOwnRequest() {
-        long id = requestAndReserve(1, 1);
-        assertThrows(ApiError.class, () -> loans.cancelRequest(id, guest), "plus rien en attente");
+    // Invité --------------------------------------------------------------------------------
 
-        loans.addToCart(guest, economes, 1);
-        long second = loans.submitCart(guest);
-        assertThrows(ApiError.class, () -> loans.cancelRequest(second, f.user("autre", false)));
-        assertEquals(1, loans.cancelRequest(second, guest).size());
-        assertEquals("annulee", loans.findRequest(second).orElseThrow().getStatus());
+    @Test
+    void guestCancelsReservedLinesOfOwnRequest() {
+        long id = reserve(guest, 5, 10, 15);
+        assertThrows(ApiError.class, () -> loans.cancelRequest(id, other));
+        assertEquals(1, loans.cancelRequest(id, guest).size());
+        assertEquals("annulee", loans.findRequest(id).orElseThrow().getStatus());
+        assertThrows(ApiError.class, () -> loans.cancelRequest(id, guest), "plus rien à annuler");
+        draft(other, 10, 15);
+        assertEquals(5, seenBy(other, economes).available, "les articles sont libérés");
     }
 
     @Test
     void manageTabs() {
-        long reserved = requestAndReserve(1, 1);
-        loans.addToCart(guest, economes, 1);
-        long pending = loans.submitCart(guest);
-        assertEquals(List.of(pending), ids(loans.manageList("a-traiter")));
+        long reserved = reserve(guest, 1, 1, 1);
+        long unreserved = reserve(other, 1, 2, 2);
+        loans.applyDecisions(unreserved, null, List.of(new LoanService.Decision(
+                loans.findRequest(unreserved).orElseThrow().lines.get(0).id, LoanService.UNRESERVE, null, null)));
+        assertEquals(List.of(unreserved), ids(loans.manageList("a-traiter")));
         assertEquals(List.of(reserved), ids(loans.manageList("en-cours")));
         assertEquals(2, loans.manageList("toutes").size());
         assertEquals(1, loans.pendingRequestCount());
@@ -196,22 +274,24 @@ class LoanServiceTest {
 
     @Test
     void guestCannotSeeSomeoneElsesRequest() {
-        loans.addToCart(guest, economes, 1);
-        long id = loans.submitCart(guest);
-        User other = f.user("autre", false);
+        long id = reserve(guest, 1, 1, 1);
         assertEquals(404, assertThrows(ApiError.class, () -> loans.requestFor(other, id, false)).status);
         assertEquals(403, assertThrows(ApiError.class, () -> loans.requestFor(guest, id, true)).status);
     }
 
+    // E-mails -------------------------------------------------------------------------------
+
     @Test
     void notificationsGoToAdminAndGuest() {
-        loans.addToCart(guest, economes, 2);
-        long id = loans.submitCart(guest);
+        long id = reserve(guest, 2, 10, 12);
         assertTrue(f.services.notifications.newRequest(loans.findRequest(id).orElseThrow()));
         assertEquals(2, f.services.mailer.outbox.size());
         assertEquals(List.of("chef@example.org"), f.services.mailer.outbox.get(0).to);
         assertTrue(f.services.mailer.outbox.get(0).body.contains("http://test.local/gestion/demandes/" + id));
         assertEquals(List.of("invite@example.org"), f.services.mailer.outbox.get(1).to);
+        String guestMail = f.services.mailer.outbox.get(1).body;
+        assertTrue(guestMail.contains("« Camp invite »"), guestMail);
+        assertTrue(guestMail.contains(Period.of(day(10), day(12)).label()), guestMail);
     }
 
     @Test
@@ -220,8 +300,7 @@ class LoanServiceTest {
         f.services.notifications.saveRecipients(" materiel@scouts.fr, Tresorier@scouts.fr ;tresorier@SCOUTS.fr,");
         assertEquals(List.of("materiel@scouts.fr", "Tresorier@scouts.fr"), f.services.notifications.adminRecipients());
 
-        loans.addToCart(guest, economes, 1);
-        long id = loans.submitCart(guest);
+        long id = reserve(guest, 1, 1, 1);
         f.services.notifications.newRequest(loans.findRequest(id).orElseThrow());
         assertEquals(List.of("materiel@scouts.fr", "Tresorier@scouts.fr"), f.services.mailer.outbox.get(0).to);
 

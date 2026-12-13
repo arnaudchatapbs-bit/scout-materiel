@@ -1,21 +1,24 @@
 import { Component, computed, effect, inject, input, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
 import { Api, errorMessages } from '../../core/api';
-import { FrDatePipe } from '../../core/format';
+import { FrDatePipe, PeriodPipe } from '../../core/format';
 import { Messages } from '../../core/messages';
 import { LoanRequest } from '../../core/models';
 import { LineStatusBadge, RequestStatusBadge } from '../../shared/ui';
 
 @Component({
   selector: 'app-request-detail',
-  imports: [RouterLink, LineStatusBadge, RequestStatusBadge, FrDatePipe],
+  imports: [RouterLink, LineStatusBadge, RequestStatusBadge, FrDatePipe, PeriodPipe],
   template: `
     <nav class="crumbs"><a routerLink="/demandes">Mes demandes</a></nav>
     @if (request(); as r) {
       <div class="page-head">
         <div class="titles">
-          <h1>Demande n°{{ r.id }}</h1>
-          <p class="subtitle">Envoyée le {{ r.createdAt | frDate: true }} · <app-request-status [status]="r.status" /></p>
+          <h1>{{ r.name || 'Demande n°' + r.id }}</h1>
+          <p class="subtitle">
+            @if (r.startDate) { 📅 {{ r.startDate | period: r.endDate }}<br> }
+            Demande n°{{ r.id }} envoyée le {{ r.createdAt | frDate: true }} · <app-request-status [status]="r.status" />
+          </p>
         </div>
       </div>
       <ul class="list">
@@ -35,7 +38,7 @@ import { LineStatusBadge, RequestStatusBadge } from '../../shared/ui';
       </ul>
       @if (canCancel()) {
         <div class="panel-actions">
-          <button class="btn danger block" type="button" (click)="cancel()" [disabled]="busy()">Annuler les articles en attente</button>
+          <button class="btn danger block" type="button" (click)="cancel()" [disabled]="busy()">Annuler la demande</button>
         </div>
       }
     } @else {
@@ -51,7 +54,7 @@ export class RequestDetail {
 
   request = signal<LoanRequest | null>(null);
   busy = signal(false);
-  canCancel = computed(() => this.request()?.lines.some((l) => l.status === 'en_attente') ?? false);
+  canCancel = computed(() => this.request()?.lines.some((l) => l.status === 'en_attente' || l.status === 'reservee') ?? false);
 
   constructor() {
     effect(() => this.load(this.id()));
@@ -68,14 +71,14 @@ export class RequestDetail {
   }
 
   cancel(): void {
-    if (!confirm('Annuler les articles encore en attente de cette demande ?')) {
+    if (!confirm('Annuler cette demande ? Les articles réservés seront libérés pour les autres.')) {
       return;
     }
     this.busy.set(true);
     this.api.post<{ mailOk: boolean }>(`/demandes/${this.id()}/annuler`).subscribe({
       next: (result) => {
         this.busy.set(false);
-        this.messages.success('Les articles en attente ont été annulés.');
+        this.messages.success('Votre demande est annulée.');
         if (!result.mailOk) {
           this.messages.warning("L'annulation est enregistrée, mais l'e-mail à l'administrateur n'a pas pu partir.");
         }

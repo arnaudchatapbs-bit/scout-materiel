@@ -33,7 +33,9 @@ Quand l'administrateur crée votre compte, vous recevez un e-mail avec un lien p
 
 ## 2. Parcours invité : emprunter du matériel
 
-Un emprunt se fait en quatre temps : choisir les objets, vérifier le panier, envoyer la demande, puis suivre la réponse de l'administrateur article par article. Aucune date ni message n'est demandé : précisez-les directement à l'administrateur si besoin.
+Un emprunt se fait en quatre temps : créer la demande (son nom et ses dates), choisir les objets disponibles à ces dates, vérifier le panier, puis l'envoyer : les articles vous sont alors **réservés tout de suite** pour ces dates.
+
+Tant que la demande n'est pas créée (carte **Nouvelle demande** de l'accueil, ou page **Panier**), vous pouvez parcourir tout le matériel mais pas l'ajouter au panier. Une fois créée, la liste ne montre plus que ce qui est libre à vos dates : un objet déjà réservé par un autre groupe sur une partie de la période n'apparaît pas. Le crayon ✎ du panier permet de changer le nom ou les dates, la croix × d'abandonner la demande (le panier est vidé).
 
 ### Étape 1 — L'accueil
 
@@ -72,7 +74,7 @@ Cliquez sur un objet pour ouvrir sa fiche : référence, quantité disponible, e
 
 Le panier liste vos articles avec leur chemin de rangement. Modifiez une quantité dans la case, retirez un article avec **×**. Le panier est gardé sur le serveur : vous le retrouvez sur un autre appareil.
 
-Quand tout est prêt, cliquez sur **Envoyer la demande**. La disponibilité est revérifiée à ce moment : si un objet a été réservé entre-temps, un message l'indique et rien n'est envoyé. Vous recevez un e-mail de confirmation et l'administrateur est prévenu.
+Quand tout est prêt, cliquez sur **Envoyer et réserver**. La disponibilité est revérifiée à ce moment : si un objet a été réservé entre-temps pour ces dates, un message l'indique et rien n'est envoyé. Sinon les articles sont réservés, vous recevez un e-mail de confirmation et l'administrateur est prévenu. Pour une autre sortie, créez une nouvelle demande.
 
 ![Le panier avant envoi](captures/10-panier.png)
 
@@ -82,7 +84,7 @@ Quand tout est prêt, cliquez sur **Envoyer la demande**. La disponibilité est 
 
 ![Liste Mes demandes](captures/12-mes-demandes.png)
 
-Ouvrez une demande pour voir l'état de chaque article. Tant que des articles sont en attente, le bouton **Annuler les articles en attente** permet de les retirer ; les articles déjà réservés ne sont pas touchés, l'administrateur est prévenu par e-mail.
+Ouvrez une demande pour voir l'état de chaque article. Tant que des articles sont réservés ou en attente, le bouton **Annuler la demande** les libère pour les autres ; l'administrateur est prévenu par e-mail.
 
 ![Une demande en attente, avec le bouton d'annulation](captures/13-demande-en-attente.png)
 
@@ -200,16 +202,16 @@ Si le champ est vide, l'application utilise l'adresse prévue dans la configurat
 
 ## 4. Règles à connaître
 
-La règle de base : **disponible = quantité totale − exemplaires réservés**. Une demande en attente ne bloque rien ; seule la décision « Réserver » de l'administrateur retire du matériel du stock disponible.
+La règle de base : **disponible sur des dates = quantité totale − exemplaires réservés par les demandes dont les dates chevauchent celles-ci**. Une même tente peut donc partir en juillet pour un groupe et en août pour un autre. Les anciennes demandes, enregistrées sans dates, ne bloquent plus rien. Sans demande en cours, l'administrateur voit la disponibilité du jour.
 
 ### Statuts d'un article
 
 | Statut | Qui le donne | Effet sur le stock |
 | --- | --- | --- |
-| En attente | Envoi de la demande par l'invité | Aucun : deux invités peuvent demander le même objet. |
-| Réservé | Administrateur | Les exemplaires sont bloqués pour l'invité. |
+| Réservé | Envoi de la demande par l'invité | Les exemplaires sont bloqués pour les dates de la demande. |
+| En attente | Administrateur (« Annuler la réservation ») | Aucun, jusqu'à ce que l'administrateur réserve de nouveau. |
 | Refusé | Administrateur | Aucun. |
-| Annulé | Invité (articles en attente seulement) | Aucun. |
+| Annulé | Invité | Les exemplaires sont libérés. |
 | Rendu | Administrateur, au retour | Les exemplaires redeviennent disponibles. |
 
 Le statut d'une demande se déduit de ses articles : « En attente » tant qu'un article attend une décision, « Réservée » tant que du matériel est sorti, « Terminée » quand plus rien n'attend ni n'est sorti, « Annulée » si l'invité a tout annulé avant décision.

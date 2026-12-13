@@ -2,6 +2,7 @@ package scout.materiel.loans;
 
 import java.sql.SQLException;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -53,12 +54,89 @@ public class LoanService {
         return quantities;
     }
 
+    /** Demande en préparation : le panier lui appartient (nom + dates obligatoires). */
+    public static class Draft {
+        public String name;
+        public String startDate;
+        public String endDate;
+
+        public Period period() {
+            return Period.of(startDate, endDate);
+        }
+    }
+
+    public Optional<Draft> draft(Tx tx, long userId) throws SQLException {
+        return tx.one("SELECT name, start_date, end_date FROM cart_drafts WHERE user_id = ?", rs -> {
+            Draft d = new Draft();
+            d.name = rs.getString(1);
+            d.startDate = rs.getString(2);
+            d.endDate = rs.getString(3);
+            return d;
+        }, userId);
+    }
+
+    public Optional<Draft> draft(long userId) {
+        return db.read(tx -> draft(tx, userId));
+    }
+
+    /**
+     * Crée ou modifie la demande en préparation. Si les dates changent, les articles du panier
+     * qui ne sont plus libres sur la nouvelle période seront retirés à l'affichage du panier.
+     */
+    public Draft saveDraft(User user, Draft form) {
+        List<String> errors = new ArrayList<>();
+        String name = Text.orEmpty(form.name);
+        if (name.isEmpty()) {
+            errors.add("Donnez un nom à votre demande (par exemple « Camp d'été louveteaux »).");
+        } else if (name.length() > 100) {
+            errors.add("Le nom de la demande ne doit pas dépasser 100 caractères.");
+        }
+        LocalDate start = Period.parse(form.startDate);
+        LocalDate end = Period.parse(form.endDate);
+        if (start == null) {
+            errors.add("Indiquez la date de début.");
+        }
+        if (end == null) {
+            errors.add("Indiquez la date de fin.");
+        }
+        if (start != null && start.isBefore(LocalDate.now())) {
+            errors.add("La date de début ne peut pas être passée.");
+        }
+        if (start != null && end != null && end.isBefore(start)) {
+            errors.add("La date de fin doit être après la date de début.");
+        }
+        if (start != null && end != null && end.isAfter(start.plusYears(1))) {
+            errors.add("Une demande ne peut pas dépasser un an.");
+        }
+        if (!errors.isEmpty()) {
+            throw ApiError.invalid(errors);
+        }
+        return db.tx(tx -> {
+            tx.update("INSERT INTO cart_drafts (user_id, name, start_date, end_date) VALUES (?, ?, ?, ?)"
+                            + " ON CONFLICT (user_id) DO UPDATE SET name = excluded.name, start_date = excluded.start_date,"
+                            + " end_date = excluded.end_date",
+                    user.id, name, start.toString(), end.toString());
+            return draft(tx, user.id).orElseThrow();
+        });
+    }
+
+    /** Abandonne la demande en préparation et vide le panier. */
+    public void abandonDraft(User user) {
+        db.tx(tx -> {
+            tx.update("DELETE FROM cart_items WHERE user_id = ?", user.id);
+            tx.update("DELETE FROM cart_drafts WHERE user_id = ?", user.id);
+            return null;
+        });
+    }
+
     public int cartCount(long userId) {
         return (int) (long) db.read(tx -> tx.count("SELECT COUNT(*) FROM cart_items WHERE user_id = ?", userId));
     }
 
     /** Contenu du panier ; les articles devenus indisponibles sont retirés (removed = true). */
     public static class CartView {
+        /** Demande en préparation (null : il faut d'abord la créer). */
+        public Draft draft;
         public List<Item> items = new ArrayList<>();
         public boolean removed;
     }
@@ -68,12 +146,19 @@ public class LoanService {
             Map<Long, Integer> quantities = cartQuantities(tx, user.id);
             Map<Long, Item> visible = indexById(Visibility.visibleItems(tx, user, CategoryTree.load(tx), null, quantities.keySet()));
             CartView view = new CartView();
+            view.draft = draft(tx, user.id).orElse(null);
             for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
                 Item item = visible.get(entry.getKey());
                 if (item == null || !item.reservable || item.available == 0) {
                     tx.update("DELETE FROM cart_items WHERE user_id = ? AND item_id = ?", user.id, entry.getKey());
                     view.removed = true;
                 } else {
+                    if (entry.getValue() > item.available) {
+                        // Dates modifiées : on ramène la quantité au disponible sur la nouvelle période
+                        setCartLine(tx, user.id, item.id, item.available);
+                        entry.setValue(item.available);
+                        view.removed = true;
+                    }
                     item.inCart = entry.getValue();
                     view.items.add(item);
                 }
@@ -98,7 +183,10 @@ public class LoanService {
 
     public CartChange addToCart(User user, long itemId, int quantity) {
         return db.tx(tx -> {
-            Item item = reservableItem(tx, user, itemId).orElseThrow(() -> ApiError.invalid("Cet article n'est pas disponible."));
+            if (draft(tx, user.id).isEmpty()) {
+                throw ApiError.invalid("Créez d'abord votre demande (nom et dates) depuis le panier.");
+            }
+            Item item = reservableItem(tx, user, itemId).orElseThrow(() -> ApiError.invalid("Cet article n'est pas disponible à ces dates."));
             int wanted = cartQuantities(tx, user.id).getOrDefault(itemId, 0) + Math.max(quantity, 1);
             int kept = Math.min(wanted, item.available);
             setCartLine(tx, user.id, itemId, kept);
@@ -142,9 +230,17 @@ public class LoanService {
         return found.stream().filter(i -> i.reservable && i.available > 0).findFirst();
     }
 
-    /** Crée une demande « en attente » à partir du panier, après avoir revérifié la disponibilité. */
+    /**
+     * Envoie la demande en préparation : ses articles sont réservés tout de suite pour ses dates,
+     * après avoir revérifié la disponibilité sur cette période (transaction IMMEDIATE : deux invités
+     * ne peuvent pas réserver le même dernier exemplaire).
+     */
     public long submitCart(User user) {
         return db.tx(tx -> {
+            Draft draft = draft(tx, user.id).orElseThrow(() -> ApiError.invalid("Créez d'abord votre demande (nom et dates)."));
+            if (draft.period().start.isBefore(LocalDate.now())) {
+                throw ApiError.invalid("La date de début est passée : modifiez les dates de votre demande.");
+            }
             Map<Long, Integer> quantities = cartQuantities(tx, user.id);
             if (quantities.isEmpty()) {
                 throw ApiError.invalid("Votre panier est vide.");
@@ -161,11 +257,11 @@ public class LoanService {
                 Item item = available.get(entry.getKey());
                 String name = names.getOrDefault(entry.getKey(), "Un article");
                 if (item == null || item.available == 0) {
-                    errors.add(name + " n'est plus disponible : retirez-le du panier.");
+                    errors.add(name + " n'est plus disponible à ces dates : retirez-le du panier.");
                 } else if (!item.reservable) {
                     errors.add(name + " est un consommable et ne se réserve pas.");
                 } else if (entry.getValue() > item.available) {
-                    errors.add(name + " : il n'en reste que " + Text.plural(item.available, "disponible") + ".");
+                    errors.add(name + " : il n'en reste que " + Text.plural(item.available, "disponible") + " à ces dates.");
                 }
             }
             if (!errors.isEmpty()) {
@@ -173,12 +269,14 @@ public class LoanService {
             }
 
             String now = Instant.now().toString();
-            long requestId = tx.insert("INSERT INTO requests (requester_id, created_at, updated_at) VALUES (?, ?, ?)", user.id, now, now);
+            long requestId = tx.insert("INSERT INTO requests (requester_id, created_at, updated_at, name, start_date, end_date)"
+                    + " VALUES (?, ?, ?, ?, ?, ?)", user.id, now, now, draft.name, draft.startDate, draft.endDate);
             for (Map.Entry<Long, Integer> entry : quantities.entrySet()) {
-                tx.update("INSERT INTO request_lines (request_id, item_id, quantity) VALUES (?, ?, ?)",
-                        requestId, entry.getKey(), entry.getValue());
+                tx.update("INSERT INTO request_lines (request_id, item_id, quantity, status, reserved_at) VALUES (?, ?, ?, ?, ?)",
+                        requestId, entry.getKey(), entry.getValue(), LineStatus.RESERVED.code, now);
             }
             tx.update("DELETE FROM cart_items WHERE user_id = ?", user.id);
+            tx.update("DELETE FROM cart_drafts WHERE user_id = ?", user.id);
             return requestId;
         });
     }
@@ -228,8 +326,9 @@ public class LoanService {
                 todo.addAll(decisions);
             }
 
+            // Disponibilité sur les dates de la demande (ancienne demande sans dates : rien ne bloque)
             Map<Long, Integer> reserved = Availability.reservedQuantities(tx,
-                    request.lines.stream().map(l -> l.itemId).collect(Collectors.toList()));
+                    request.lines.stream().map(l -> l.itemId).collect(Collectors.toList()), request.period());
             String now = Instant.now().toString();
             List<String> errors = new ArrayList<>();
             int changed = 0;
@@ -301,7 +400,7 @@ public class LoanService {
         });
     }
 
-    /** L'invité annule les articles encore en attente de sa demande. Renvoie les lignes annulées. */
+    /** L'invité annule les articles en attente ou réservés de sa demande. Renvoie les lignes annulées. */
     public List<LoanRequest.Line> cancelRequest(long requestId, User user) {
         return db.tx(tx -> {
             LoanRequest request = loadRequest(tx, requestId).orElseThrow(() -> ApiError.notFound("Demande introuvable."));
@@ -309,9 +408,9 @@ public class LoanService {
                 throw ApiError.notFound("Demande introuvable.");
             }
             List<LoanRequest.Line> pending = request.lines.stream()
-                    .filter(l -> l.status == LineStatus.PENDING).collect(Collectors.toList());
+                    .filter(l -> l.status == LineStatus.PENDING || l.status == LineStatus.RESERVED).collect(Collectors.toList());
             if (pending.isEmpty()) {
-                throw ApiError.invalid("Il n'y a plus d'article en attente à annuler.");
+                throw ApiError.invalid("Il n'y a plus d'article à annuler.");
             }
             for (LoanRequest.Line line : pending) {
                 tx.update("UPDATE request_lines SET status = ? WHERE id = ?", LineStatus.CANCELLED.code, line.id);
@@ -336,7 +435,7 @@ public class LoanService {
     // Lecture -----------------------------------------------------------------------------
 
     private static final String REQUEST_SQL =
-            "SELECT r.id, r.requester_id, r.created_at, u.username, u.first_name, u.last_name, u.email"
+            "SELECT r.id, r.requester_id, r.created_at, r.name, r.start_date, r.end_date, u.username, u.first_name, u.last_name, u.email"
                     + " FROM requests r JOIN users u ON u.id = r.requester_id";
 
     public Optional<LoanRequest> findRequest(long id) {
@@ -398,8 +497,10 @@ public class LoanService {
         }
         // Disponibilité actuelle de chaque objet (y compris inactifs), pour aider la décision
         LoanRequest request = found.get(0);
+        // Encore libre sur les dates de la demande (aujourd'hui pour une ancienne demande sans dates)
+        Period period = request.period() == null ? Period.today() : request.period();
         Map<Long, Integer> reserved = Availability.reservedQuantities(tx,
-                request.lines.stream().map(l -> l.itemId).collect(Collectors.toList()));
+                request.lines.stream().map(l -> l.itemId).collect(Collectors.toList()), period);
         for (LoanRequest.Line line : request.lines) {
             line.itemAvailable = Math.max(line.itemQuantity - reserved.getOrDefault(line.itemId, 0), 0);
         }
@@ -413,6 +514,9 @@ public class LoanService {
             r.id = rs.getLong("id");
             r.requesterId = rs.getLong("requester_id");
             r.createdAt = rs.getString("created_at");
+            r.name = rs.getString("name");
+            r.startDate = rs.getString("start_date");
+            r.endDate = rs.getString("end_date");
             String full = (rs.getString("first_name") + " " + rs.getString("last_name")).trim();
             r.requesterName = full.isEmpty() ? rs.getString("username") : full;
             r.requesterEmail = rs.getString("email");

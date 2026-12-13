@@ -68,7 +68,8 @@ class DjangoImportTest {
         assertEquals("à rendre lundi", request.lines.get(0).adminComment);
         assertEquals("2026-02-01T09:00:00Z", request.createdAt);
         Item item = f.services.inventory.itemPage(chef, 12, Map.of()).item;
-        assertEquals(3, item.available);
+        // Réservation reprise sans dates : elle ne bloque plus la disponibilité (seules les demandes datées comptent)
+        assertEquals(5, item.available);
         assertEquals("Cuisine › Ustensiles", item.categoryPath);
     }
 

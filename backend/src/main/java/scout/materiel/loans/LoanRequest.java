@@ -12,6 +12,16 @@ public class LoanRequest {
     public String requesterName;
     public String requesterEmail;
     public String createdAt;
+    /** Nom donné par l'invité (vide pour les anciennes demandes). */
+    public String name;
+    /** Période AAAA-MM-JJ, incluse (null pour les anciennes demandes). */
+    public String startDate;
+    public String endDate;
+
+    /** Période de la demande, ou null pour une ancienne demande sans dates. */
+    public Period period() {
+        return Period.of(startDate, endDate);
+    }
     public List<Line> lines = new ArrayList<>();
 
     /** Statut déduit : en attente > réservée > annulée (tout annulé) > terminée. */

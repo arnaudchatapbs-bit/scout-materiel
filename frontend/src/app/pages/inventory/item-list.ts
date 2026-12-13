@@ -6,7 +6,7 @@ import { Auth } from '../../core/auth';
 import { PluralPipe } from '../../core/format';
 import { Messages } from '../../core/messages';
 import { CartChange, Item, ListPage } from '../../core/models';
-import { Breadcrumb, ItemRow } from '../../shared/ui';
+import { Breadcrumb, DraftBanner, ItemRow } from '../../shared/ui';
 
 /**
  * Page « Matériel » : une carte par famille, puis sous-catégories en puces et objets en lignes.
@@ -14,7 +14,7 @@ import { Breadcrumb, ItemRow } from '../../shared/ui';
  */
 @Component({
   selector: 'app-item-list',
-  imports: [FormsModule, RouterLink, Breadcrumb, ItemRow, PluralPipe],
+  imports: [FormsModule, RouterLink, Breadcrumb, DraftBanner, ItemRow, PluralPipe],
   template: `
     @let p = page();
     @if (p?.category) {
@@ -28,6 +28,8 @@ import { Breadcrumb, ItemRow } from '../../shared/ui';
         </div>
       }
     </div>
+
+    <app-draft-banner />
 
     <form class="search" role="search" (ngSubmit)="search()">
       <input type="search" name="q" [(ngModel)]="query" [placeholder]="p?.category ? 'Rechercher dans ' + p!.category!.name : 'Rechercher un objet, une référence, un lieu…'" aria-label="Rechercher">
@@ -69,7 +71,7 @@ import { Breadcrumb, ItemRow } from '../../shared/ui';
               @if (auth.isAdmin()) {
                 <a class="round ghost" [routerLink]="['/gestion/materiel', item.id]" [attr.aria-label]="'Modifier ' + item.name" title="Modifier">✎</a>
               }
-              @if (item.addable) {
+              @if (item.addable && auth.draft()) {
                 <button class="round" type="button" (click)="add(item)" [disabled]="adding() === item.id"
                         [attr.aria-label]="'Ajouter ' + item.name + ' au panier'" title="Ajouter au panier">+</button>
               }

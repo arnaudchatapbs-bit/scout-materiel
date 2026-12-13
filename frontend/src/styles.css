@@ -258,7 +258,7 @@ a.row-main:hover .row-title { color: var(--green); }
 .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
 .field > span { font-weight: 600; font-size: .92rem; }
 .field .help { color: var(--muted); font-size: .82rem; }
-input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"],
+input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="search"], input[type="date"],
 input[type="file"], select, textarea {
   width: 100%; min-height: 44px; padding: 8px 12px;
   border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -298,6 +298,8 @@ input.qty { width: 4.5rem; text-align: center; padding: 6px; min-height: 40px; }
 .alert { border-radius: var(--radius-sm); padding: 10px 14px; margin-bottom: 14px; }
 .alert.error { background: var(--danger-bg); color: var(--danger); }
 .alert.warning { background: var(--warn-bg); color: var(--warn); }
+.alert.info { background: var(--info-bg); color: var(--info); }
+.alert a { color: inherit; font-weight: 600; }
 .alert.info { background: var(--info-bg); color: var(--info); }
 .alert ul { margin: 0; padding-left: 18px; }
 

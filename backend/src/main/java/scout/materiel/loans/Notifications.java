@@ -84,32 +84,47 @@ public class Notifications {
         return emails;
     }
 
-    /** Nouvelle demande : mail à l'admin (à traiter) et confirmation à l'invité. */
+    /** Nouvelle demande (articles déjà réservés pour ses dates) : mail à l'admin et confirmation à l'invité. */
     public boolean newRequest(LoanRequest request) {
         boolean toAdmin = mailer.send(
                 "Nouvelle demande de matériel n°" + request.id + " — " + request.requesterName,
-                "Bonjour,\n\n" + request.requesterName + " (" + request.requesterEmail + ") vient d'envoyer une demande de matériel (n°"
-                        + request.id + ") :\n\n" + linesText(request.lines, true, true)
-                        + "\nPour réserver ou refuser les articles :\n" + config.siteUrl + "/gestion/demandes/" + request.id
+                "Bonjour,\n\n" + request.requesterName + " (" + request.requesterEmail + ") vient de réserver du matériel, demande"
+                        + description(request) + " :\n\n" + linesText(request.lines, true, true)
+                        + "\nLes articles sont réservés pour ces dates. Pour annuler une réservation ou marquer un retour :\n"
+                        + config.siteUrl + "/gestion/demandes/" + request.id
                         + "\n\n— Scout Matériel\n",
                 adminRecipients());
         String firstName = accounts.findUser(request.requesterId).map(u -> u.firstName.isEmpty() ? u.username : u.firstName)
                 .orElse(request.requesterName);
         boolean toGuest = mailer.send(
-                "Votre demande de matériel n°" + request.id + " est bien reçue",
-                "Bonjour " + firstName + ",\n\nVotre demande de matériel n°" + request.id + " est bien reçue :\n\n"
+                "Votre demande de matériel n°" + request.id + " est enregistrée",
+                "Bonjour " + firstName + ",\n\nVotre demande de matériel" + description(request)
+                        + " est enregistrée. Ces articles vous sont réservés :\n\n"
                         + linesText(request.lines, false, false)
-                        + "\nL'administrateur va réserver le matériel. Vous pouvez suivre l'état de chaque article ici :\n"
+                        + "\nVous pouvez suivre votre demande, ou l'annuler, ici :\n"
                         + config.siteUrl + "/demandes/" + request.id + "\n\n— Scout Matériel\n",
                 request.requesterEmail == null || request.requesterEmail.isEmpty() ? List.of() : List.of(request.requesterEmail));
         return toAdmin && toGuest;
     }
 
-    /** L'invité a annulé des articles en attente : mail à l'admin. */
+    /** « n°12 « Camp d'été » du 12/07/2026 au 20/07/2026 » */
+    private static String description(LoanRequest request) {
+        StringBuilder text = new StringBuilder(" n°").append(request.id);
+        if (request.name != null && !request.name.isEmpty()) {
+            text.append(" « ").append(request.name).append(" »");
+        }
+        Period period = request.period();
+        if (period != null) {
+            text.append(' ').append(period.label());
+        }
+        return text.toString();
+    }
+
+    /** L'invité a annulé des articles : mail à l'admin. */
     public boolean cancelled(LoanRequest request, List<LoanRequest.Line> cancelledLines) {
         return mailer.send(
                 "Demande n°" + request.id + " annulée par " + request.requesterName,
-                "Bonjour,\n\n" + request.requesterName + " a annulé les articles suivants de la demande n°" + request.id + " :\n\n"
+                "Bonjour,\n\n" + request.requesterName + " a annulé les articles suivants de la demande" + description(request) + " :\n\n"
                         + linesText(cancelledLines, true, false)
                         + "\nDétail de la demande :\n" + config.siteUrl + "/gestion/demandes/" + request.id + "\n\n— Scout Matériel\n",
                 adminRecipients());

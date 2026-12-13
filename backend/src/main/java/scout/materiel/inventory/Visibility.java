@@ -5,26 +5,32 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.stream.Collectors;
 import scout.materiel.accounts.Roles;
 import scout.materiel.accounts.User;
 import scout.materiel.db.Tx;
 import scout.materiel.loans.Availability;
+import scout.materiel.loans.Period;
 
 /**
  * Ce que chaque rôle voit de l'inventaire — seule source de vérité.
  *
  * Admin : tous les objets actifs. Invité : seulement les objets dont il reste au moins
- * un exemplaire non réservé (les consommables restent visibles).
+ * un exemplaire non réservé sur les dates de sa demande en préparation (les consommables
+ * restent visibles) ; sans demande en préparation, tout le matériel actif.
  */
 public final class Visibility {
     private Visibility() {
     }
 
-    /** Ajoute reservable, reserved, available (et pending pour l'admin) ; retire aux invités référence et remarque. */
-    public static List<Item> annotate(Tx tx, List<Item> items, CategoryTree tree, boolean admin) throws SQLException {
+    /**
+     * Ajoute reservable, reserved, available sur la période (et pending pour l'admin) ; retire aux
+     * invités référence et remarque. period null : rien n'est réservé (aucune date choisie).
+     */
+    public static List<Item> annotate(Tx tx, List<Item> items, CategoryTree tree, boolean admin, Period period) throws SQLException {
         List<Long> ids = items.stream().map(i -> i.id).collect(Collectors.toList());
-        Map<Long, Integer> reserved = Availability.reservedQuantities(tx, ids);
+        Map<Long, Integer> reserved = Availability.reservedQuantities(tx, ids, period);
         Map<Long, Integer> pending = admin ? Availability.pendingQuantities(tx, ids) : Map.of();
         for (Item item : items) {
             item.reservable = !(item.isConsumable || tree.isConsumable(item.categoryId));
@@ -60,10 +66,22 @@ public final class Visibility {
         }
         sql.append(" ORDER BY name COLLATE NOCASE");
         boolean admin = Roles.isAdmin(user);
-        List<Item> items = annotate(tx, tx.list(sql.toString(), Item::map, params.toArray()), tree, admin);
+        List<Item> items = annotate(tx, tx.list(sql.toString(), Item::map, params.toArray()), tree, admin, periodFor(tx, user));
         if (admin) {
             return items;
         }
         return items.stream().filter(i -> !i.reservable || i.available > 0).collect(Collectors.toList());
+    }
+
+    /**
+     * Période sur laquelle l'utilisateur voit la disponibilité : celle de sa demande en préparation ;
+     * sinon aujourd'hui pour l'admin, et aucune pour l'invité (il voit tout, sans pouvoir réserver).
+     */
+    public static Period periodFor(Tx tx, User user) throws SQLException {
+        Optional<Period> draft = Period.draftOf(tx, user.id);
+        if (draft.isPresent()) {
+            return draft.get();
+        }
+        return Roles.isAdmin(user) ? Period.today() : null;
     }
 }

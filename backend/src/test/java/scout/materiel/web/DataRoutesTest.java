@@ -98,7 +98,19 @@ class DataRoutesTest {
         return f.services.db.read(tx -> tx.count("SELECT COUNT(*) FROM " + table));
     }
 
+    /** Demande en préparation de l'invité (nom + dates), nécessaire avant d'ajouter au panier. */
+    void draft() {
+        if (f.services.loans.draft(guest.id).isEmpty()) {
+            scout.materiel.loans.LoanService.Draft form = new scout.materiel.loans.LoanService.Draft();
+            form.name = "Week-end";
+            form.startDate = java.time.LocalDate.now().plusDays(7).toString();
+            form.endDate = java.time.LocalDate.now().plusDays(8).toString();
+            f.services.loans.saveDraft(guest, form);
+        }
+    }
+
     long submitRequest() {
+        draft();
         f.services.loans.addToCart(guest, tent, 2);
         return f.services.loans.submitCart(guest);
     }
@@ -199,6 +211,7 @@ class DataRoutesTest {
     @Test
     void requestLinesCarryTheItemComment() {
         f.services.db.tx(tx -> tx.update("UPDATE items SET comment = 'H20 D15 5L' WHERE id = ?", tent));
+        draft();
         f.services.loans.addToCart(guest, stove, 1);
         long id = submitRequest();
         Map<Long, String> details = f.services.loans.findRequest(id).orElseThrow().lines.stream()

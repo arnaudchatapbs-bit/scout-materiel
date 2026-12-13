@@ -2,7 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { Observable, catchError, map, of, tap } from 'rxjs';
 import { Api } from './api';
-import { Me } from './models';
+import { Draft, Me } from './models';
 
 /** Utilisateur connecté et compteurs de l'en-tête (panier, demandes à traiter). */
 @Injectable({ providedIn: 'root' })
@@ -13,6 +13,8 @@ export class Auth {
   readonly me = signal<Me | null>(null);
   readonly isAdmin = computed(() => this.me()?.admin ?? false);
   readonly cartCount = computed(() => this.me()?.cartCount ?? 0);
+  /** Demande en préparation (null : il faut la créer avant d'ajouter au panier). */
+  readonly draft = computed(() => this.me()?.draft ?? null);
 
   /** Charge le profil une fois (au premier passage dans un garde). */
   ensureLoaded(): Observable<Me | null> {
@@ -41,6 +43,13 @@ export class Auth {
     const me = this.me();
     if (me) {
       this.me.set({ ...me, cartCount: count });
+    }
+  }
+
+  setDraft(draft: Draft | null): void {
+    const me = this.me();
+    if (me) {
+      this.me.set({ ...me, draft, cartCount: draft ? me.cartCount : 0 });
     }
   }
 

@@ -16,6 +16,7 @@ import scout.materiel.common.Text;
 import scout.materiel.db.Database;
 import scout.materiel.db.Tx;
 import scout.materiel.loans.LineStatus;
+import scout.materiel.loans.Period;
 
 /** Consultation de l'inventaire (tous) et gestion du matériel et des catégories (admin). */
 public class InventoryService {
@@ -133,6 +134,10 @@ public class InventoryService {
         public String requesterName;
         public int quantity;
         public String date;
+        /** Nom et période de la demande (vides pour les anciennes demandes sans dates). */
+        public String requestName;
+        public String startDate;
+        public String endDate;
     }
 
     public static class ItemPage {
@@ -156,7 +161,10 @@ public class InventoryService {
             page.item = found.get(0);
             page.breadcrumb = tree.ancestors(page.item.categoryId).stream().map(Category.Ref::new).collect(Collectors.toList());
             if (Roles.isAdmin(user)) {
+                // Réservations en cours ou à venir (et anciennes réservations sans dates)
                 page.reservedLines = lineSummaries(tx, id, LineStatus.RESERVED, "l.reserved_at");
+                String today = Period.today().startIso();
+                page.reservedLines.removeIf(s -> s.endDate != null && s.endDate.compareTo(today) < 0);
                 page.pendingLines = lineSummaries(tx, id, LineStatus.PENDING, "r.created_at");
             }
             return page;
@@ -164,14 +172,18 @@ public class InventoryService {
     }
 
     private static List<LineSummary> lineSummaries(Tx tx, long itemId, LineStatus status, String dateColumn) throws SQLException {
-        return tx.list("SELECT l.request_id, l.quantity, " + dateColumn + " AS date, u.username, u.first_name, u.last_name"
+        return tx.list("SELECT l.request_id, l.quantity, " + dateColumn + " AS date, u.username, u.first_name, u.last_name,"
+                        + " r.name AS request_name, r.start_date, r.end_date"
                         + " FROM request_lines l JOIN requests r ON r.id = l.request_id JOIN users u ON u.id = r.requester_id"
-                        + " WHERE l.item_id = ? AND l.status = ? ORDER BY r.created_at DESC",
+                        + " WHERE l.item_id = ? AND l.status = ? ORDER BY COALESCE(r.start_date, r.created_at), r.id",
                 rs -> {
                     LineSummary s = new LineSummary();
                     s.requestId = rs.getLong("request_id");
                     s.quantity = rs.getInt("quantity");
                     s.date = rs.getString("date");
+                    s.requestName = rs.getString("request_name");
+                    s.startDate = rs.getString("start_date");
+                    s.endDate = rs.getString("end_date");
                     String full = (rs.getString("first_name") + " " + rs.getString("last_name")).trim();
                     s.requesterName = full.isEmpty() ? rs.getString("username") : full;
                     return s;
@@ -197,7 +209,7 @@ public class InventoryService {
                 sql.append(" AND is_active = 0");
             }
             sql.append(" ORDER BY name COLLATE NOCASE");
-            List<Item> items = Visibility.annotate(tx, tx.list(sql.toString(), Item::map, params.toArray()), tree, true);
+            List<Item> items = Visibility.annotate(tx, tx.list(sql.toString(), Item::map, params.toArray()), tree, true, Period.today());
             return Search.filter(items, query, tree);
         });
     }
@@ -205,7 +217,7 @@ public class InventoryService {
     public Item adminItem(long id) {
         return db.read(tx -> {
             Item item = tx.one("SELECT * FROM items WHERE id = ?", Item::map, id).orElseThrow(() -> ApiError.notFound("Objet introuvable."));
-            return Visibility.annotate(tx, List.of(item), CategoryTree.load(tx), true).get(0);
+            return Visibility.annotate(tx, List.of(item), CategoryTree.load(tx), true, Period.today()).get(0);
         });
     }
 

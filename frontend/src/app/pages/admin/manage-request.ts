@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, errorMessages } from '../../core/api';
 import { Auth } from '../../core/auth';
-import { FrDatePipe } from '../../core/format';
+import { FrDatePipe, PeriodPipe } from '../../core/format';
 import { Messages } from '../../core/messages';
 import { LineStatus, LoanRequest, RequestLine } from '../../core/models';
 import { Errors, LineStatusBadge, RequestStatusBadge } from '../../shared/ui';
@@ -22,14 +22,15 @@ interface Draft {
 
 @Component({
   selector: 'app-manage-request',
-  imports: [FormsModule, RouterLink, Errors, LineStatusBadge, RequestStatusBadge, FrDatePipe],
+  imports: [FormsModule, RouterLink, Errors, LineStatusBadge, RequestStatusBadge, FrDatePipe, PeriodPipe],
   template: `
     <nav class="crumbs"><a routerLink="/gestion">Gestion</a><span class="sep">›</span><a routerLink="/gestion/demandes">Demandes</a></nav>
     @if (request(); as r) {
       <div class="page-head">
         <div class="titles">
-          <h1>Demande n°{{ r.id }}</h1>
+          <h1>{{ r.name || 'Demande n°' + r.id }}</h1>
           <p class="subtitle">
+            @if (r.startDate) { 📅 {{ r.startDate | period: r.endDate }} · Demande n°{{ r.id }}<br> }
             {{ r.requesterName }} · <a [href]="'mailto:' + r.requesterEmail">{{ r.requesterEmail }}</a><br>
             Envoyée le {{ r.createdAt | frDate: true }} · <app-request-status [status]="r.status" />
           </p>

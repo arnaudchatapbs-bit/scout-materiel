@@ -1,12 +1,38 @@
-import { Component, computed, input } from '@angular/core';
+import { Component, computed, inject, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { LINE_STATUS, PluralPipe, REQUEST_STATUS } from '../core/format';
+import { Auth } from '../core/auth';
+import { LINE_STATUS, PeriodPipe, PluralPipe, REQUEST_STATUS } from '../core/format';
 import { CategoryRef, Item, LineStatus, RequestStatus } from '../core/models';
 
 /**
  * Briques communes aux pages invité et admin. Une ligne d'objet a toujours la même forme
  * (nom, référence, localisation, badges) ; seuls les boutons à droite changent (projetés).
  */
+
+/**
+ * Bandeau de la demande en préparation (matériel, fiche) : sans demande, on invite à la créer
+ * depuis le panier ; avec, on rappelle que les disponibilités sont celles de ses dates.
+ */
+@Component({
+  selector: 'app-draft-banner',
+  imports: [RouterLink, PeriodPipe],
+  template: `
+    @if (auth.draft(); as d) {
+      <p class="alert info">
+        Demande « {{ d.name }} » {{ d.startDate | period: d.endDate }} : disponibilités pour ces dates.
+        <a routerLink="/panier">Voir le panier</a>
+      </p>
+    } @else {
+      <p class="alert info">
+        Pour réserver du matériel, créez d'abord votre demande (nom et dates).
+        <a routerLink="/panier">Créer ma demande</a>
+      </p>
+    }
+  `,
+})
+export class DraftBanner {
+  protected auth = inject(Auth);
+}
 
 /** Badges de disponibilité d'un objet. */
 @Component({

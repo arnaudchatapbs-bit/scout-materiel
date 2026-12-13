@@ -3,14 +3,14 @@ import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Api, errorMessages } from '../../core/api';
 import { Auth } from '../../core/auth';
-import { FrDatePipe, PluralPipe } from '../../core/format';
+import { FrDatePipe, PeriodPipe, PluralPipe } from '../../core/format';
 import { Messages } from '../../core/messages';
 import { CartChange, ItemPage } from '../../core/models';
-import { Availability, Breadcrumb } from '../../shared/ui';
+import { Availability, Breadcrumb, DraftBanner } from '../../shared/ui';
 
 @Component({
   selector: 'app-item-detail',
-  imports: [FormsModule, RouterLink, Breadcrumb, Availability, PluralPipe, FrDatePipe],
+  imports: [FormsModule, RouterLink, Breadcrumb, Availability, DraftBanner, PluralPipe, PeriodPipe, FrDatePipe],
   template: `
     @if (page(); as p) {
       @let it = p.item;
@@ -25,6 +25,9 @@ import { Availability, Breadcrumb } from '../../shared/ui';
         }
       </div>
 
+      @if (it.reservable) {
+        <app-draft-banner />
+      }
       <div class="panel">
         <dl class="details">
           @if (it.reference) { <dt>Référence</dt><dd class="ref">{{ it.reference }}</dd> }
@@ -46,7 +49,7 @@ import { Availability, Breadcrumb } from '../../shared/ui';
         @if (it.inCart) {
           <p style="margin: 16px 0 0">🛒 {{ it.inCart }} déjà dans <a routerLink="/panier">votre panier</a>.</p>
         }
-        @if (it.addable) {
+        @if (it.addable && auth.draft()) {
           <form class="panel-actions" (ngSubmit)="add()">
             @if (it.addable > 1) {
               <label class="field" style="margin: 0; flex: 0 0 6rem">
@@ -60,17 +63,17 @@ import { Availability, Breadcrumb } from '../../shared/ui';
       </div>
 
       @if (auth.isAdmin()) {
-        <h2 class="section-title">Réservations en cours</h2>
+        <h2 class="section-title">Réservations en cours et à venir</h2>
         <ul class="list">
           @for (line of p.reservedLines; track line.requestId) {
             <li class="row">
               <a class="row-main" [routerLink]="['/gestion/demandes', line.requestId]">
-                <span class="row-title">{{ line.quantity }} pour {{ line.requesterName }}</span>
-                <span class="row-meta">Demande n°{{ line.requestId }}@if (line.date) { · réservé le {{ line.date | frDate }} }</span>
+                <span class="row-title">{{ line.quantity }} pour {{ line.requesterName }}@if (line.startDate) { · {{ line.startDate | period: line.endDate }} }</span>
+                <span class="row-meta">Demande n°{{ line.requestId }}@if (line.requestName) { « {{ line.requestName }} » }@if (line.date) { · réservé le {{ line.date | frDate }} }</span>
               </a>
             </li>
           } @empty {
-            <li class="empty">Aucune réservation en cours.</li>
+            <li class="empty">Aucune réservation en cours ni à venir.</li>
           }
         </ul>
         @if (p.pendingLines?.length) {

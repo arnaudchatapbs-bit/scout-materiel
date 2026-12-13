@@ -34,12 +34,13 @@ La partie admin (Gestion) doit ressembler à la sélection du matériel. Toujour
 
 ## Règles métier (identiques à la version Django)
 
-- **Disponible = quantité − lignes `reservee`** (`loans/Availability`). Les lignes `en_attente` ne bloquent rien ; seul l'admin les voit.
-- `inventory/Visibility.visibleItems` est la **seule source** de ce qu'un utilisateur voit : un objet entièrement réservé est invisible pour les invités (404 sur la fiche), toujours visible pour l'admin.
+- **Demande datée** : avant d'ajouter au panier, l'utilisateur crée sa demande en préparation (`cart_drafts` : nom + date de début et de fin, incluses). À l'envoi (`submitCart`), les lignes sont **réservées tout de suite** (`reservee`) pour ces dates.
+- **Disponible sur une période = quantité − lignes `reservee` des demandes dont les dates chevauchent cette période** (`loans/Availability`, `loans/Period`). Les lignes `en_attente` et les anciennes demandes sans dates ne bloquent rien.
+- `inventory/Visibility.visibleItems` est la **seule source** de ce qu'un utilisateur voit, sur la période de `Visibility.periodFor` (sa demande en préparation ; sinon aujourd'hui pour l'admin, aucune pour l'invité qui voit tout sans pouvoir ajouter) : un objet entièrement réservé sur la période est invisible pour les invités (404 sur la fiche), toujours visible pour l'admin.
 - La référence (identifiant) et la remarque d'un objet sont réservées à l'admin : retirées par `Visibility.annotate` et `LoanService.hideAdminFields`, absentes du mail de confirmation de l'invité.
 - Consommables visibles mais non réservables (drapeau sur l'objet ou une catégorie ancêtre).
-- Demande sans dates ni message ; statut déduit des lignes ; chaque ligne a son statut (`en_attente`, `reservee`, `refusee`, `annulee`, `rendue`).
-- `LoanService` : `submitCart` revérifie la disponibilité ; `applyDecisions` est tout-ou-rien ; `cancelRequest` annule les lignes en attente de l'invité.
+- Demande sans message ; statut déduit des lignes ; chaque ligne a son statut (`en_attente`, `reservee`, `refusee`, `annulee`, `rendue`). `en_attente` n'apparaît plus que si l'admin annule une réservation.
+- `LoanService` : `submitCart` revérifie la disponibilité sur les dates ; `applyDecisions` est tout-ou-rien (disponibilité sur les dates de la demande) ; `cancelRequest` annule les lignes en attente ou réservées de l'invité.
 - E-mails après enregistrement, jamais bloquants (`Mailer.send` renvoie false) : nouvelle demande → admin + confirmation invité ; annulation → admin ; **aucun mail pour les décisions de l'admin**.
 - Panier stocké en base (`cart_items`), pas en session.
 - Import Excel idempotent (`inventory/NomenclatureImporter`), mêmes règles que la version Django (lignes « X »/« Emplacement libre » ignorées, doublons sans référence fusionnés, « Alimentation » et « Consommables » consommables).

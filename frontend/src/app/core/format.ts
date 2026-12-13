@@ -26,6 +26,22 @@ export class FrDatePipe implements PipeTransform {
   }
 }
 
+/** « du 12/07/2026 au 20/07/2026 », « le 12/07/2026 » ; vide sans dates. */
+export function periodLabel(start?: string | null, end?: string | null): string {
+  if (!start || !end) {
+    return '';
+  }
+  const fr = (d: string) => d.split('-').reverse().join('/');
+  return start === end ? `le ${fr(start)}` : `du ${fr(start)} au ${fr(end)}`;
+}
+
+@Pipe({ name: 'period' })
+export class PeriodPipe implements PipeTransform {
+  transform(start?: string | null, end?: string | null): string {
+    return periodLabel(start, end);
+  }
+}
+
 export const LINE_STATUS: Record<LineStatus, { label: string; badge: string }> = {
   en_attente: { label: 'En attente', badge: 'badge-info' },
   reservee: { label: 'Réservé', badge: 'badge-ok' },

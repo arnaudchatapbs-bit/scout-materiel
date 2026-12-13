@@ -12,6 +12,15 @@ export interface Me {
   itemCount: number;
   pendingRequests?: number;
   guestCount?: number;
+  /** Demande en préparation : sans elle, on ne peut rien ajouter au panier. */
+  draft: Draft | null;
+}
+
+/** Demande en préparation (nom + période, dates AAAA-MM-JJ incluses). */
+export interface Draft {
+  name: string;
+  startDate: string;
+  endDate: string;
 }
 
 export interface CategoryRef {
@@ -63,6 +72,9 @@ export interface LineSummary {
   requesterName: string;
   quantity: number;
   date?: string;
+  requestName?: string;
+  startDate?: string;
+  endDate?: string;
 }
 
 export interface ItemPage {
@@ -73,6 +85,7 @@ export interface ItemPage {
 }
 
 export interface CartView {
+  draft: Draft | null;
   items: Item[];
   removed: boolean;
 }
@@ -109,6 +122,10 @@ export interface LoanRequest {
   requesterName: string;
   requesterEmail: string;
   createdAt: string;
+  /** Nom et période (vides pour les anciennes demandes sans dates). */
+  name: string;
+  startDate?: string;
+  endDate?: string;
   status: RequestStatus;
   lines: RequestLine[];
 }

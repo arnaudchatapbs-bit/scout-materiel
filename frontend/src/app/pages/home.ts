@@ -23,9 +23,14 @@ import { PluralPipe } from '../core/format';
         </a>
         <a routerLink="/panier" class="card" [class.highlight]="me.cartCount">
           <span class="card-icon">🛒</span>
-          <span class="card-title">Panier</span>
-          <span class="card-text">Vérifier les quantités et envoyer la demande.</span>
-          <span class="card-foot">{{ me.cartCount ? (me.cartCount | plural: 'article') : 'Panier vide' }}</span>
+          @if (me.draft) {
+            <span class="card-title">Panier</span>
+            <span class="card-text">Demande « {{ me.draft.name }} » : vérifier les articles et l'envoyer.</span>
+            <span class="card-foot">{{ me.cartCount ? (me.cartCount | plural: 'article') : 'Panier vide' }}</span>
+          } @else {
+            <span class="card-title">Nouvelle demande</span>
+            <span class="card-text">Donner un nom et des dates, puis choisir le matériel disponible.</span>
+          }
         </a>
         <a routerLink="/demandes" class="card">
           <span class="card-icon">📝</span>

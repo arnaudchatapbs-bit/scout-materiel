@@ -149,6 +149,8 @@ public final class WebApp {
         me.put("displayName", user.displayName());
         me.put("admin", Roles.isAdmin(user));
         me.put("cartCount", services.loans.cartCount(user.id));
+        // Demande en préparation : sans elle, on ne peut rien ajouter au panier
+        me.put("draft", services.loans.draft(user.id).orElse(null));
         me.put("itemCount", services.inventory.activeItemCount());
         if (Roles.isAdmin(user)) {
             me.put("pendingRequests", services.loans.pendingRequestCount());
@@ -228,6 +230,12 @@ public final class WebApp {
 
     private void cartRoutes(Javalin app) {
         app.get("/api/panier", ctx -> ctx.json(services.loans.cart(user(ctx))));
+        app.put("/api/panier/demande", ctx -> ctx.json(
+                services.loans.saveDraft(user(ctx), ctx.bodyAsClass(LoanService.Draft.class))));
+        app.delete("/api/panier/demande", ctx -> {
+            services.loans.abandonDraft(user(ctx));
+            ctx.status(204);
+        });
         app.post("/api/panier", ctx -> {
             CartForm form = ctx.bodyAsClass(CartForm.class);
             ctx.json(services.loans.addToCart(user(ctx), form.item, form.quantity == null ? 1 : form.quantity));
