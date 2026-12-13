@@ -352,16 +352,24 @@ public class LoanService {
             throw ApiError.notFound("Demande introuvable.");
         }
         if (!adminView) {
-            request.lines.forEach(l -> {
-                l.itemAvailable = null;
-                l.itemQuantity = null;
-            });
+            hideAdminFields(request);
         }
         return request;
     }
 
     public List<LoanRequest> myRequests(User user) {
-        return db.read(tx -> loadRequests(tx, " WHERE r.requester_id = ?", user.id));
+        List<LoanRequest> requests = db.read(tx -> loadRequests(tx, " WHERE r.requester_id = ?", user.id));
+        requests.forEach(LoanService::hideAdminFields);
+        return requests;
+    }
+
+    /** Vue invité : ni stock, ni référence (identifiant) des articles. */
+    private static void hideAdminFields(LoanRequest request) {
+        request.lines.forEach(l -> {
+            l.itemAvailable = null;
+            l.itemQuantity = null;
+            l.itemReference = null;
+        });
     }
 
     /** Onglets de la gestion : a-traiter (lignes en attente), en-cours (lignes réservées), toutes. */

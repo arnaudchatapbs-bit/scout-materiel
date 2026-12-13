@@ -21,7 +21,7 @@ public final class Visibility {
     private Visibility() {
     }
 
-    /** Ajoute reservable, reserved, available (et pending pour l'admin) à chaque objet. */
+    /** Ajoute reservable, reserved, available (et pending pour l'admin) ; retire aux invités référence et remarque. */
     public static List<Item> annotate(Tx tx, List<Item> items, CategoryTree tree, boolean admin) throws SQLException {
         List<Long> ids = items.stream().map(i -> i.id).collect(Collectors.toList());
         Map<Long, Integer> reserved = Availability.reservedQuantities(tx, ids);
@@ -34,6 +34,8 @@ public final class Visibility {
             if (admin) {
                 item.pending = pending.getOrDefault(item.id, 0);
             } else {
+                // Référence (identifiant de l'article) et remarque : réservées à l'admin
+                item.reference = null;
                 item.remark = null;
             }
         }

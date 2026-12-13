@@ -208,6 +208,27 @@ class DataRoutesTest {
     }
 
     @Test
+    void guestsNeverSeeItemReferences() throws Exception {
+        f.services.db.tx(tx -> tx.update("UPDATE items SET reference = 'CS1' WHERE id = ?", tent));
+        long id = submitRequest();
+        String guestCookie = login("invite");
+        for (String path : List.of("/api/materiel?q=tente", "/api/materiel/" + tent, "/api/panier", "/api/demandes", "/api/demandes/" + id)) {
+            String body = new String(get(path, guestCookie).body(), StandardCharsets.UTF_8);
+            assertFalse(body.contains("CS1"), path + " : " + body);
+        }
+        // Pas de recherche par référence pour l'invité (sinon elle se devinerait)
+        assertFalse(new String(get("/api/materiel?q=CS1", guestCookie).body(), StandardCharsets.UTF_8).contains("Tente"));
+        // E-mails : la référence n'apparaît que dans celui de l'admin
+        f.services.notifications.newRequest(f.services.loans.findRequest(id).orElseThrow());
+        for (var mail : f.services.mailer.outbox) {
+            assertEquals(!mail.to.contains("invite@example.org"), mail.body.contains("CS1"), mail.body);
+        }
+        String admin = login("chef");
+        assertTrue(new String(get("/api/materiel/" + tent, admin).body(), StandardCharsets.UTF_8).contains("CS1"));
+        assertTrue(new String(get("/api/gestion/demandes/" + id, admin).body(), StandardCharsets.UTF_8).contains("CS1"));
+    }
+
+    @Test
     void adminCanDeleteARequest() throws Exception {
         long id = submitRequest();
         f.setLineStatus(id, "reservee");

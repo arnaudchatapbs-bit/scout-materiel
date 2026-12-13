@@ -89,7 +89,7 @@ public class Notifications {
         boolean toAdmin = mailer.send(
                 "Nouvelle demande de matériel n°" + request.id + " — " + request.requesterName,
                 "Bonjour,\n\n" + request.requesterName + " (" + request.requesterEmail + ") vient d'envoyer une demande de matériel (n°"
-                        + request.id + ") :\n\n" + linesText(request.lines, true)
+                        + request.id + ") :\n\n" + linesText(request.lines, true, true)
                         + "\nPour réserver ou refuser les articles :\n" + config.siteUrl + "/gestion/demandes/" + request.id
                         + "\n\n— Scout Matériel\n",
                 adminRecipients());
@@ -98,7 +98,7 @@ public class Notifications {
         boolean toGuest = mailer.send(
                 "Votre demande de matériel n°" + request.id + " est bien reçue",
                 "Bonjour " + firstName + ",\n\nVotre demande de matériel n°" + request.id + " est bien reçue :\n\n"
-                        + linesText(request.lines, false)
+                        + linesText(request.lines, false, false)
                         + "\nL'administrateur va réserver le matériel. Vous pouvez suivre l'état de chaque article ici :\n"
                         + config.siteUrl + "/demandes/" + request.id + "\n\n— Scout Matériel\n",
                 request.requesterEmail == null || request.requesterEmail.isEmpty() ? List.of() : List.of(request.requesterEmail));
@@ -110,19 +110,20 @@ public class Notifications {
         return mailer.send(
                 "Demande n°" + request.id + " annulée par " + request.requesterName,
                 "Bonjour,\n\n" + request.requesterName + " a annulé les articles suivants de la demande n°" + request.id + " :\n\n"
-                        + linesText(cancelledLines, false)
+                        + linesText(cancelledLines, true, false)
                         + "\nDétail de la demande :\n" + config.siteUrl + "/gestion/demandes/" + request.id + "\n\n— Scout Matériel\n",
                 adminRecipients());
     }
 
-    private static String linesText(List<LoanRequest.Line> lines, boolean withLocation) {
+    /** withReference : uniquement dans les mails à l'admin (les invités ne voient pas les références). */
+    private static String linesText(List<LoanRequest.Line> lines, boolean withReference, boolean withLocation) {
         StringBuilder text = new StringBuilder();
         for (LoanRequest.Line line : lines) {
             text.append("- ").append(line.itemName);
             if (!line.itemComment.isEmpty()) {
                 text.append(" · ").append(line.itemComment);
             }
-            if (line.itemReference != null) {
+            if (withReference && line.itemReference != null) {
                 text.append(" [").append(line.itemReference).append("]");
             }
             text.append(" × ").append(line.quantity);

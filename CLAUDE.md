@@ -36,6 +36,7 @@ La partie admin (Gestion) doit ressembler à la sélection du matériel. Toujour
 
 - **Disponible = quantité − lignes `reservee`** (`loans/Availability`). Les lignes `en_attente` ne bloquent rien ; seul l'admin les voit.
 - `inventory/Visibility.visibleItems` est la **seule source** de ce qu'un utilisateur voit : un objet entièrement réservé est invisible pour les invités (404 sur la fiche), toujours visible pour l'admin.
+- La référence (identifiant) et la remarque d'un objet sont réservées à l'admin : retirées par `Visibility.annotate` et `LoanService.hideAdminFields`, absentes du mail de confirmation de l'invité.
 - Consommables visibles mais non réservables (drapeau sur l'objet ou une catégorie ancêtre).
 - Demande sans dates ni message ; statut déduit des lignes ; chaque ligne a son statut (`en_attente`, `reservee`, `refusee`, `annulee`, `rendue`).
 - `LoanService` : `submitCart` revérifie la disponibilité ; `applyDecisions` est tout-ou-rien ; `cancelRequest` annule les lignes en attente de l'invité.
